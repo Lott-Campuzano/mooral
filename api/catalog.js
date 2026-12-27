@@ -3,9 +3,9 @@
 /* ============================================================
    MOORAL · Vercel Serverless Endpoint GET /api/catalog
    ------------------------------------------------------------
-   Consulta en paralelo `mooral_works` (publicadas) y
-   `mooral_creators` (activos) desde Supabase REST y devuelve
-   el catálogo combinado con caché corta en el borde de Vercel.
+   Consulta el catálogo publicado desde la Edge Function aislada
+   `mooral-api` de Supabase (esquema `mooral`, rol `app_mooral`)
+   y devuelve las obras y creadores con caché corta en el borde.
    ============================================================ */
 
 const SUPABASE_URL = (
@@ -24,20 +24,6 @@ function sendJson(res, status, data, cacheControl) {
   res.end(JSON.stringify(data));
 }
 
-async function restGet(path) {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-      authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-      accept: "application/json"
-    }
-  });
-  if (!response.ok) {
-    throw new Error(`Supabase REST error (${response.status})`);
-  }
-  return response.json();
-}
-
 module.exports = async (req, res) => {
   if (req.method === "OPTIONS") {
     res.statusCode = 204;
@@ -53,13 +39,22 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const [worksRows, creatorRows] = await Promise.all([
-      restGet("mooral_works?select=*&is_published=eq.true&order=sort_order.asc,created_at.desc"),
-      restGet("mooral_creators?select=*&is_active=eq.true&order=is_founder.desc,name.asc")
-    ]);
+    const upstream = await fetch(`${SUPABASE_URL}/functions/v1/mooral-api`, {
+      method: "GET",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+        accept: "application/json"
+      }
+    });
 
-    const works = Array.isArray(worksRows) ? worksRows : [];
-    const creators = Array.isArray(creatorRows) ? creatorRows : [];
+    if (!upstream.ok) {
+      throw new Error(`Supabase mooral-api error (${upstream.status})`);
+    }
+
+    const payload = await upstream.json();
+    const works = Array.isArray(payload?.works) ? payload.works : [];
+    const creators = Array.isArray(payload?.creators) ? payload.creators : [];
 
     res.setHeader("Cache-Control", "public, s-maxage=15, stale-while-revalidate=60");
     if (req.method === "HEAD") {
@@ -74,7 +69,7 @@ module.exports = async (req, res) => {
       200,
       {
         ok: true,
-        source: "vercel+supabase",
+        source: "vercel+supabase-isolated",
         works,
         creators
       },

@@ -37,12 +37,12 @@ Formerly *Galería Campuzano* — running on **Vercel + Supabase** (PostgreSQL, 
 
 - **Frontend:** Zero-build vanilla HTML, CSS (sharp zero-radius editorial grid, Times New Roman + IBM Plex Sans + JetBrains Mono), and modular JavaScript (`assets/js/supabase-client.js`).
 - **Vercel Serverless Layer (`api/*.js`):** Zero-dependency CommonJS Node.js functions running natively on Vercel:
-  - `GET /api/catalog` — Fetches published `mooral_works` and active `mooral_creators` from Supabase REST in one edge-cached response (`s-maxage=15, stale-while-revalidate=60`).
-  - `POST /api/community` — Same-origin proxy pinning `app: "mooral"` to the `community-api` Supabase Edge Function while forwarding `x-admin-token` and real client IP (`x-forwarded-for`).
-  - `GET /api/health` — Verifies Vercel serverless runtime and Supabase REST reachability.
-- **Database (`Supabase`):** Dedicated `mooral_creators`, `mooral_works`, `mooral_invites`, `mooral_submissions`, and `mooral_audit_logs` tables with Row-Level Security (RLS). Public clients only hold read-only `SELECT` access on published works and active creators; private tables deny all direct public access.
-- **Storage:** Public read-only `mooral` bucket; all uploads are authenticated server-side through `community-api` with strict MIME and 10 MB size checks.
-- **Graceful Fallback:** When previewed locally without Vercel serverless routes, `supabase-client.js` transparently falls back to direct Supabase REST / Edge Function calls (and to `assets/js/seed.js` if completely offline).
+  - `GET /api/catalog` — Fetches published works and active creators from the isolated `mooral-api` Supabase Edge Function in one edge-cached response (`s-maxage=15, stale-while-revalidate=60`).
+  - `POST /api/community` — Same-origin proxy to the isolated `mooral-api` Edge Function while forwarding `x-admin-token` and real client IP (`x-forwarded-for`).
+  - `GET /api/health` — Verifies Vercel serverless runtime and `mooral-api` isolated schema reachability.
+- **Database Isolation (`Supabase`):** Physically isolated inside dedicated PostgreSQL schema `mooral` (`creators`, `works`, `invites`, `submissions`, `audit_logs`, `admin_config`, `rate_limits`) with least-privilege role `app_mooral` (`SET LOCAL ROLE app_mooral`) and strict RLS — zero PostgREST exposure and zero cross-access to sibling projects.
+- **Storage:** Public read-only `mooral` bucket; all uploads are authenticated server-side through `mooral-api` with strict MIME and 10 MB size checks.
+- **Graceful Fallback:** When previewed locally without Vercel serverless routes, `supabase-client.js` transparently falls back to direct `mooral-api` calls (and to `assets/js/seed.js` if completely offline).
 
 ### Deployment (Vercel + Supabase)
 
@@ -85,12 +85,12 @@ python3 -m http.server 8000
 
 - **Frontend:** HTML, CSS y JavaScript vainilla sin paso de compilación, manteniendo el sistema visual editorial de esquinas rectas (Times New Roman + IBM Plex Sans + JetBrains Mono) y paletas dinámicas por obra.
 - **Capa Serverless en Vercel (`api/*.js`):** Funciones CommonJS de Node.js sin dependencias externas:
-  - `GET /api/catalog` — Combina `mooral_works` publicadas y `mooral_creators` activos en una sola respuesta cacheada en el borde (`s-maxage=15, stale-while-revalidate=60`).
-  - `POST /api/community` — Proxy de mismo origen hacia la Edge Function `community-api` fijando `app: "mooral"`, reenviando `x-admin-token` y la IP real del cliente.
-  - `GET /api/health` — Verifica el estado del runtime serverless de Vercel y la conectividad con Supabase REST.
-- **Base de datos (`Supabase`):** Tablas `mooral_creators`, `mooral_works`, `mooral_invites`, `mooral_submissions` y `mooral_audit_logs` con Row-Level Security (RLS) activo.
-- **Almacenamiento:** Bucket `mooral` en Supabase Storage con lectura pública; todas las subidas pasan por `community-api` validando token de invitación o sesión firmada de administrador, tipo MIME y límite de 10 MB.
-- **Respaldo automático:** En servidores estáticos locales sin `vercel dev`, el cliente cambia de forma automática a Supabase directo (y a `assets/js/seed.js` si no hay red).
+  - `GET /api/catalog` — Obtiene obras publicadas y creadores activos desde la Edge Function aislada `mooral-api` con caché en el borde (`s-maxage=15, stale-while-revalidate=60`).
+  - `POST /api/community` — Proxy de mismo origen hacia la Edge Function aislada `mooral-api`, reenviando `x-admin-token` y la IP real del cliente.
+  - `GET /api/health` — Verifica el estado del runtime serverless de Vercel y la conectividad aislada hacia `mooral-api`.
+- **Aislamiento en base de datos (`Supabase`):** Esquema PostgreSQL dedicado `mooral` (`creators`, `works`, `invites`, `submissions`, `audit_logs`, `admin_config`, `rate_limits`) con rol de privilegio mínimo `app_mooral` (`SET LOCAL ROLE app_mooral`) y RLS estricto — sin exposición en `public` y completamente aislado de otros proyectos.
+- **Almacenamiento:** Bucket `mooral` en Supabase Storage con lectura pública; todas las subidas pasan por `mooral-api` validando token de invitación o sesión firmada de administrador, tipo MIME y límite de 10 MB.
+- **Respaldo automático:** En servidores estáticos locales sin `vercel dev`, el cliente cambia de forma automática a `mooral-api` directo (y a `assets/js/seed.js` si no hay red).
 
 ### Despliegue (Vercel + Supabase)
 
