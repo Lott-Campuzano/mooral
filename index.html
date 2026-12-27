@@ -1,44 +1,19 @@
 <!DOCTYPE html>
-<!-- ============================================================
-     GALERÍA CAMPUZANO · portada
-     ------------------------------------------------------------
-     Requisito de diseño: aquí solo vive el nombre de la galería
-     y una selección aleatoria de al menos 30 obras. No hay
-     eslóganes, hero comercial ni llamadas genéricas.
-
-     Los textos institucionales salen de assets/js/config.js.
-     Las obras salen de assets/data/galeria.json; si ese archivo
-     todavía no existe, se usa la demo local de seed.js.
-
-     ORDEN DE LOS SCRIPTS (no cambiar):
-     1. config.js      → datos del sitio y API key de Drive
-     2. seed.js        → obras de demostración
-     3. color.js       → paletas dinámicas por obra
-     4. drive.js       → enlaces y miniaturas de Drive
-     5. manifest.js    → lectura del manifiesto publicado
-     6. common.js      → cabecera, textos y redes
-     7. gallery-core.js→ tarjetas, visor y color ambiental
-     8. page-home.js   → selección aleatoria de la portada
-     ============================================================ -->
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Galería Campuzano — Dibujo, fotografía y obra sobre papel</title>
-  <meta name="description" content="Archivo personal de dibujo, fotografía y pintura de Lott Campuzano. Ixtapan de la Sal, México.">
+  <title>Mooral — Galería comunitaria de arte y diseño por invitación</title>
+  <meta name="description" content="Mooral: archivo comunitario por invitación de diseño, dibujo, ilustración, fotografía y arte visual.">
   <meta name="theme-color" content="#faf8f3">
   <meta name="color-scheme" content="light">
 
-  <!-- Vista previa al compartir el enlace -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Galería Campuzano">
-  <meta property="og:description" content="Dibujo, fotografía y obra sobre papel. Ixtapan de la Sal, México.">
+  <meta property="og:title" content="Mooral">
+  <meta property="og:description" content="Galería comunitaria por invitación de arte, diseño, dibujo y obra visual.">
   <meta name="twitter:card" content="summary_large_image">
 
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
-
-  <!-- IBM Plex Sans para lectura y JetBrains Mono para datos.
-       Los titulares usan Times New Roman del sistema. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -50,31 +25,25 @@
 <body data-page="inicio">
   <a class="skip-link" href="#seleccion">Saltar a la selección de obra</a>
 
-  <!-- Fondo ambiental dinámico. Cambia de color con la obra que
-       ocupa la pantalla. Es decorativo y no captura clics. -->
   <div class="ambient" aria-hidden="true">
     <span class="ambient__glow ambient__glow--a"></span>
     <span class="ambient__glow ambient__glow--b"></span>
   </div>
 
-  <!-- ==========================================================
-       CABECERA FIJA
-       common.js añade .is-scrolled al bajar y controla el menú
-       móvil con #nav-toggle.
-       ========================================================== -->
   <header class="site-header" data-header>
     <a class="brand" href="index.html">
-      <span class="brand__name">Galería <em>Campuzano</em></span>
+      <span class="brand__name">Moo<em>ral</em></span>
     </a>
 
     <nav class="site-nav" id="site-nav" aria-label="Navegación principal">
       <a href="index.html" data-nav="inicio">Inicio</a>
-      <a href="obra.html" data-nav="obra">Obra</a>
-      <a href="autor.html" data-nav="autor">Autor</a>
+      <a href="obra.html" data-nav="obra">Archivo</a>
+      <a href="autor.html" data-nav="autor">Comunidad</a>
+      <a href="invitacion.html" data-nav="invitacion">Invitación</a>
     </nav>
 
     <div class="header__side">
-      <span class="mono header__meta" data-site="location">Ixtapan de la Sal, México</span>
+      <span class="mono header__meta" id="home-artists-count">Archivo comunitario</span>
       <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir menú">
         <iconify-icon icon="ph:list" data-menu-open></iconify-icon>
         <iconify-icon icon="ph:x" data-menu-close hidden></iconify-icon>
@@ -82,21 +51,15 @@
     </div>
   </header>
 
-  <!-- ==========================================================
-       PORTADA
-       El titular es el nombre. Debajo, una barra mínima indica
-       cuántas obras entraron en la selección y permite barajar.
-       ========================================================== -->
   <main class="home" id="inicio">
     <section class="home__head" aria-labelledby="home-title">
       <div class="home__meta">
-        <p class="mono">Archivo personal · desde <span data-site="since">2026</span></p>
-        <p class="mono" data-site="location">Ixtapan de la Sal, México</p>
+        <p class="mono">Archivo comunitario por invitación · desde <span data-site="since">2026</span></p>
+        <p class="mono" data-site="location">Comunidad independiente · México</p>
       </div>
 
       <h1 class="home__title" id="home-title">
-        <span>Galería</span>
-        <em>Campuzano</em>
+        <span>Moo</span><em>ral</em>
       </h1>
 
       <div class="home__rule" aria-hidden="true"></div>
@@ -120,7 +83,6 @@
       </div>
     </section>
 
-    <!-- Retícula de obras al azar. page-home.js la llena. -->
     <section class="home__works" id="seleccion" aria-label="Selección aleatoria de obra">
       <div class="state" id="home-state" hidden></div>
       <div class="mosaic" id="home-grid"></div>
@@ -130,42 +92,32 @@
           <p class="mono">JavaScript desactivado</p>
           <p class="state__title">Activa JavaScript para ver la obra.</p>
           <p class="state__text">
-            La galería carga las imágenes y el color de cada pieza con
-            JavaScript. El archivo sigue disponible en el panel.
+            Mooral carga el archivo comunitario y el color ambiental de cada pieza con JavaScript.
           </p>
         </div>
       </noscript>
     </section>
   </main>
 
-  <!-- ==========================================================
-       PIE DE PÁGINA
-       El crédito es un texto fijo del proyecto.
-       ========================================================== -->
   <footer class="site-footer">
     <div class="site-footer__bottom">
-      <span class="mono">2026 Lott Campuzano</span>
+      <span class="mono">2026 Mooral · impulsado por Lott Campuzano</span>
       <nav class="site-footer__nav" aria-label="Enlaces del pie">
-        <a href="obra.html">Obra</a>
-        <a href="autor.html">Autor</a>
-        <a href="https://github.com/Lott-Campuzano" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="obra.html">Archivo</a>
+        <a href="autor.html">Comunidad</a>
+        <a href="invitacion.html">Publicar con invitación</a>
+        <a href="admin.html">Curaduría</a>
+        <a href="https://github.com/Lott-Campuzano/mooral" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
   </footer>
 
-  <!-- Barra discreta que indica la obra activa al hacer scroll.
-       gallery-core.js la muestra y actualiza. -->
   <div class="now" id="now" aria-hidden="true">
     <span class="swatch" aria-hidden="true"></span>
     <span class="now__title" id="now-title"></span>
     <span class="now__meta" id="now-meta"></span>
   </div>
 
-  <!-- ==========================================================
-       VISOR DE OBRA
-       Es un <dialog> nativo: el navegador gestiona el foco y la
-       tecla Escape. Los identificadores los usa gallery-core.js.
-       ========================================================== -->
   <dialog class="work-dialog" id="work-dialog" aria-label="Visor de obra">
     <div class="work-dialog__bar">
       <span class="mono" id="dialog-counter">01 / 30</span>
@@ -195,6 +147,10 @@
 
         <dl class="work-dialog__meta">
           <div>
+            <dt class="mono">Autor</dt>
+            <dd id="dialog-creator"></dd>
+          </div>
+          <div>
             <dt class="mono">Técnica</dt>
             <dd id="dialog-technique"></dd>
           </div>
@@ -219,22 +175,21 @@
             Compartir
           </button>
           <a class="btn" id="dialog-source" target="_blank" rel="noopener noreferrer" hidden>
-            Archivo original
+            Imagen original
             <iconify-icon icon="ph:arrow-up-right"></iconify-icon>
           </a>
           <a class="btn btn--solid" id="dialog-inquire" hidden>
-            <iconify-icon icon="ph:envelope-simple"></iconify-icon>
-            Solicitar información
+            <iconify-icon icon="ph:user"></iconify-icon>
+            Más de este creador
           </a>
         </div>
       </aside>
     </div>
   </dialog>
 
-  <!-- Iconify: todos los iconos del sitio vienen de este CDN. -->
   <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
-
   <script src="assets/js/config.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
   <script src="assets/js/seed.js"></script>
   <script src="assets/js/color.js"></script>
   <script src="assets/js/drive.js"></script>

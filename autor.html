@@ -1,34 +1,19 @@
 <!DOCTYPE html>
-<!-- ============================================================
-     GALERÍA CAMPUZANO · autor
-     ------------------------------------------------------------
-     Página dedicada a Lott Campuzano. Reúne:
-
-     - Retrato y declaración de trabajo.
-     - Prácticas: dibujo, fotografía y diseño.
-     - Ficha técnica (formación, base, herramientas).
-     - Selección aleatoria de seis obras.
-     - Enlaces profesionales y correspondencia.
-
-     Los textos viven en assets/js/config.js. Los enlaces vacíos se
-     ocultan solos. La selección de obra la arma page-autor.js.
-     ============================================================ -->
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Autor — Galería Campuzano</title>
-  <meta name="description" content="Lott Campuzano: desarrollador frontend, fotógrafo y artista visual. Dibujo, fotografía y diseño desde Ixtapan de la Sal, México.">
+  <title>Comunidad — Mooral</title>
+  <meta name="description" content="Comunidad de artistas, diseñadores e ilustradores invitados en Mooral. Cómo funciona el archivo por invitación.">
   <meta name="theme-color" content="#1e1e21">
   <meta name="color-scheme" content="light">
 
-  <meta property="og:type" content="profile">
-  <meta property="og:title" content="Autor — Galería Campuzano">
-  <meta property="og:description" content="Lott Campuzano: dibujo, fotografía y diseño desde Ixtapan de la Sal, México.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Comunidad — Mooral">
+  <meta property="og:description" content="Artistas y diseñadores que forman el archivo comunitario de Mooral.">
   <meta name="twitter:card" content="summary_large_image">
 
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
-
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -38,27 +23,27 @@
 </head>
 
 <body data-page="autor">
-  <a class="skip-link" href="#biografia">Saltar a la biografía</a>
+  <a class="skip-link" href="#comunidad">Saltar a la comunidad</a>
 
   <div class="ambient" aria-hidden="true">
     <span class="ambient__glow ambient__glow--a"></span>
     <span class="ambient__glow ambient__glow--b"></span>
   </div>
 
-  <!-- CABECERA (idéntica en todas las páginas públicas) -->
   <header class="site-header" data-header>
     <a class="brand" href="index.html">
-      <span class="brand__name">Galería <em>Campuzano</em></span>
+      <span class="brand__name">Moo<em>ral</em></span>
     </a>
 
     <nav class="site-nav" id="site-nav" aria-label="Navegación principal">
       <a href="index.html" data-nav="inicio">Inicio</a>
-      <a href="obra.html" data-nav="obra">Obra</a>
-      <a href="autor.html" data-nav="autor">Autor</a>
+      <a href="obra.html" data-nav="obra">Archivo</a>
+      <a href="autor.html" data-nav="autor">Comunidad</a>
+      <a href="invitacion.html" data-nav="invitacion">Invitación</a>
     </nav>
 
     <div class="header__side">
-      <span class="mono header__meta" data-site="location">Ixtapan de la Sal, México</span>
+      <span class="mono header__meta" data-site="location">Comunidad independiente</span>
       <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir menú">
         <iconify-icon icon="ph:list" data-menu-open></iconify-icon>
         <iconify-icon icon="ph:x" data-menu-close hidden></iconify-icon>
@@ -67,90 +52,72 @@
   </header>
 
   <main class="author">
-    <!-- ========================================================
-         BANDA DEL AUTOR
-         ======================================================== -->
     <section class="author__band" aria-labelledby="author-title">
       <div class="author__meta mono">
-        <span>Autor · Galería Campuzano</span>
-        <span data-site="location">Ixtapan de la Sal, México</span>
+        <span>Comunidad · Mooral</span>
+        <span id="creators-count">Archivo comunitario</span>
       </div>
 
       <h1 class="author__name" id="author-title">
-        Lott <em>Campuzano</em>
+        Comuni<em>dad.</em>
       </h1>
 
       <p class="author__role" data-site="role">
-        Desarrollador frontend, fotógrafo y artista visual
+        Galería comunitaria por invitación de arte y diseño
       </p>
     </section>
 
-    <!-- ========================================================
-         RETRATO + BIOGRAFÍA
-         El retrato se queda fijo al hacer scroll en escritorio.
-         ======================================================== -->
-    <section class="author__body" id="biografia" aria-label="Biografía del autor">
+    <section class="community-dir" id="comunidad" aria-labelledby="creators-title">
+      <div class="community-dir__head">
+        <h2 class="practice__title" id="creators-title">Creadores<em>.</em></h2>
+        <a class="btn btn--solid" href="invitacion.html">
+          <iconify-icon icon="ph:key"></iconify-icon>
+          ¿Tienes invitación? Publica obra
+        </a>
+      </div>
+      <div class="creators-grid" id="community-creators"></div>
+    </section>
+
+    <section class="author__body" id="manifiesto" aria-label="Manifiesto de Mooral">
       <figure class="author__portrait marker">
         <span class="frame">
-          <img data-portrait src="assets/img/retrato.svg" alt="Retrato de Lott Campuzano" width="800" height="1000">
+          <img data-portrait src="assets/img/retrato.svg" alt="Estudio Mooral" width="800" height="1000">
         </span>
         <figcaption class="mono">
-          <span>Retrato de estudio</span>
-          <span>Ixtapan de la Sal</span>
+          <span>Mooral · archivo curado</span>
+          <span>Desde 2026</span>
         </figcaption>
       </figure>
 
       <div class="author__bio">
-        <p class="mono">Declaración</p>
-
-        <!-- common.js inserta aquí los párrafos de config.statement. -->
-        <div class="author__statement" data-statement>
-          <p>
-            Soy Lott Campuzano. Trabajo entre el desarrollo frontend, la
-            fotografía y el dibujo. Me interesa lo que queda cuando una
-            imagen se despoja de lo anecdótico: una tensión, un borde, una
-            sombra que insiste.
-          </p>
-        </div>
+        <p class="mono">Manifiesto</p>
+        <div class="author__statement" data-statement></div>
 
         <blockquote class="author__quote">
-          <p data-site="quote">
-            Dibujar es sostener la duda el tiempo suficiente para que
-            aparezca una forma.
-          </p>
-          <footer data-site="quoteAuthor">Notas de estudio, 2024</footer>
+          <p data-site="quote">Un archivo cuidado vale más que mil publicaciones pasajeras.</p>
+          <footer data-site="quoteAuthor">Manifiesto Mooral, 2026</footer>
         </blockquote>
       </div>
     </section>
 
-    <!-- ========================================================
-         PRÁCTICAS
-         page-autor.js pinta tres bloques desde config.practice.
-         ======================================================== -->
     <section class="practice" aria-labelledby="practice-title">
       <div class="practice__head">
-        <h2 class="practice__title" id="practice-title">Práctica<em>.</em></h2>
-        <p class="mono">Tres formas de mirar</p>
+        <h2 class="practice__title" id="practice-title">Cómo funciona<em>.</em></h2>
+        <p class="mono">Tres pasos · acceso por invitación</p>
       </div>
       <div class="practice__grid" id="author-practice"></div>
     </section>
 
-    <!-- ========================================================
-         FICHA TÉCNICA
-         ======================================================== -->
     <section class="band--ink" aria-labelledby="facts-title">
       <div class="facts">
         <div class="facts__head">
           <h2 class="facts__title" id="facts-title">Ficha<em>.</em></h2>
-          <p class="mono">Datos de trabajo</p>
+          <p class="mono">Arquitectura del proyecto</p>
         </div>
         <dl class="facts__list" id="author-facts"></dl>
       </div>
     </section>
 
-    <!-- ========================================================
-         OBRA SELECCIONADA
-         ======================================================== -->
     <section class="author__works" aria-labelledby="author-works-title">
       <div class="author__works-head">
         <h2 class="author__works-title" id="author-works-title">Selección<em>.</em></h2>
@@ -165,33 +132,20 @@
       <div class="mosaic mosaic--mini" id="author-grid"></div>
     </section>
 
-    <!-- ========================================================
-         CORRESPONDENCIA
-         Si config.email está vacío, common.js oculta el bloque.
-         Los enlaces profesionales se pintan desde config.social.
-         ======================================================== -->
     <section class="author-contact" id="contacto" aria-labelledby="contact-title">
       <div class="author-contact__head">
-        <h2 class="author-contact__title" id="contact-title">Correspondencia<em>.</em></h2>
-        <p class="mono">Estudio abierto con cita</p>
+        <h2 class="author-contact__title" id="contact-title">Invitaciones<em>.</em></h2>
+        <p class="mono">Propón tu obra o recomienda un creador</p>
       </div>
 
       <div class="author-contact__grid">
         <div>
-          <p class="author-contact__text" data-site="availability">
-            Obra original, ediciones y proyectos editoriales. Escríbeme
-            para compartir el catálogo completo o coordinar una visita al
-            estudio.
-          </p>
-
-          <div data-email-block>
-            <a class="author-contact__email" data-email-link href="#">
-              <iconify-icon icon="ph:envelope-simple"></iconify-icon>
-              <span data-email-label>Correo</span>
-            </a>
+          <p class="author-contact__text" data-site="availability"></p>
+          <div style="margin-top:1.25rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
+            <a class="btn btn--solid" href="invitacion.html">Usar código de invitación</a>
+            <a class="btn" href="admin.html">Acceso curaduría</a>
           </div>
         </div>
-
         <div class="author-contact__links" id="author-links" aria-label="Perfiles y redes"></div>
       </div>
     </section>
@@ -199,11 +153,13 @@
 
   <footer class="site-footer">
     <div class="site-footer__bottom">
-      <span class="mono">2026 Lott Campuzano</span>
+      <span class="mono">2026 Mooral · impulsado por Lott Campuzano</span>
       <nav class="site-footer__nav" aria-label="Enlaces del pie">
         <a href="index.html">Inicio</a>
-        <a href="obra.html">Obra</a>
-        <a href="https://github.com/Lott-Campuzano" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="obra.html">Archivo</a>
+        <a href="invitacion.html">Publicar con invitación</a>
+        <a href="admin.html">Curaduría</a>
+        <a href="https://github.com/Lott-Campuzano/mooral" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
   </footer>
@@ -214,7 +170,6 @@
     <span class="now__meta" id="now-meta"></span>
   </div>
 
-  <!-- VISOR DE OBRA (mismo contrato de identificadores) -->
   <dialog class="work-dialog" id="work-dialog" aria-label="Visor de obra">
     <div class="work-dialog__bar">
       <span class="mono" id="dialog-counter">01 / 06</span>
@@ -244,6 +199,10 @@
 
         <dl class="work-dialog__meta">
           <div>
+            <dt class="mono">Autor</dt>
+            <dd id="dialog-creator"></dd>
+          </div>
+          <div>
             <dt class="mono">Técnica</dt>
             <dd id="dialog-technique"></dd>
           </div>
@@ -268,12 +227,12 @@
             Compartir
           </button>
           <a class="btn" id="dialog-source" target="_blank" rel="noopener noreferrer" hidden>
-            Archivo original
+            Imagen original
             <iconify-icon icon="ph:arrow-up-right"></iconify-icon>
           </a>
           <a class="btn btn--solid" id="dialog-inquire" hidden>
-            <iconify-icon icon="ph:envelope-simple"></iconify-icon>
-            Solicitar información
+            <iconify-icon icon="ph:user"></iconify-icon>
+            Más de este creador
           </a>
         </div>
       </aside>
@@ -281,8 +240,8 @@
   </dialog>
 
   <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
-
   <script src="assets/js/config.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
   <script src="assets/js/seed.js"></script>
   <script src="assets/js/color.js"></script>
   <script src="assets/js/drive.js"></script>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invitación — Mooral</title>
+  <meta name="description" content="Envía tus obras de diseño o arte visual a Mooral con tu enlace personal de invitación.">
+  <meta name="theme-color" content="#1e1e21">
+  <meta name="color-scheme" content="light">
+
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/admin.css">
+</head>
+
+<body data-page="invitacion">
+  <a class="skip-link" href="#inv-main">Saltar al formulario</a>
+
+  <header class="site-header" data-header>
+    <a class="brand" href="index.html">
+      <span class="brand__name">Moo<em>ral</em></span>
+    </a>
+
+    <nav class="site-nav" id="site-nav" aria-label="Navegación principal">
+      <a href="index.html" data-nav="inicio">Inicio</a>
+      <a href="obra.html" data-nav="obra">Archivo</a>
+      <a href="autor.html" data-nav="autor">Comunidad</a>
+      <a href="invitacion.html" data-nav="invitacion">Invitación</a>
+    </nav>
+
+    <div class="header__side">
+      <span class="mono header__meta">Acceso por invitación</span>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir menú">
+        <iconify-icon icon="ph:list" data-menu-open></iconify-icon>
+        <iconify-icon icon="ph:x" data-menu-close hidden></iconify-icon>
+      </button>
+    </div>
+  </header>
+
+  <main class="admin" id="inv-main">
+    <section class="admin-hero">
+      <div class="admin-hero__meta mono">
+        <span>Mooral · envío comunitario</span>
+        <span id="inv-token-label">Verificación de invitación</span>
+      </div>
+      <h1 class="admin-hero__title">Invita<em>ción.</em></h1>
+      <p class="admin-hero__lead">
+        Mooral es un archivo curado por invitación directa. Cada enlace es personal y de un solo uso:
+        sube tu serie de arte o diseño y el equipo curador la revisará antes de publicarla.
+      </p>
+    </section>
+
+    <div class="admin-layout admin-layout--single">
+      <div class="admin-main">
+        <!-- Verificando -->
+        <section class="panel" id="inv-loading">
+          <div class="panel__body">
+            <p class="mono">Verificando enlace de invitación en Supabase…</p>
+          </div>
+        </section>
+
+        <!-- Código manual o inválido -->
+        <section class="panel" id="inv-gate" hidden>
+          <div class="panel__head">
+            <h2 class="panel__title">Ingresa tu código<em>.</em></h2>
+            <span class="badge">Solo por invitación</span>
+          </div>
+          <div class="panel__body">
+            <p>
+              Si el equipo de Mooral te envió un enlace o código (<code>MOORAL-XXXX-XXXX</code>),
+              pégalo aquí para abrir el formulario de entrega.
+            </p>
+            <div class="admin-note admin-note--error" id="gate-error" hidden></div>
+            <form class="admin-form" id="gate-form">
+              <label class="field field--wide">
+                <span>Código de invitación</span>
+                <input type="text" id="gate-token" placeholder="MOORAL-XXXX-XXXX" required autocomplete="off">
+              </label>
+              <div class="admin-actions field--wide">
+                <button class="btn btn--solid" type="submit">Verificar invitación</button>
+                <a class="btn" href="autor.html">Conocer la comunidad</a>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Envío completado -->
+        <section class="panel" id="inv-done" hidden>
+          <div class="panel__head">
+            <h2 class="panel__title">Entrega recibida<em>.</em></h2>
+            <span class="badge badge--ok">En revisión curatorial</span>
+          </div>
+          <div class="panel__body">
+            <p>
+              Gracias por compartir tu trabajo con Mooral. Tu entrega ya quedó registrada en la cola de
+              curaduría; en cuanto sea aprobada aparecerá en el archivo y tu ficha en Comunidad.
+              Este enlace ya fue consumido y no admite otro envío.
+            </p>
+            <div class="admin-actions">
+              <a class="btn btn--solid" href="obra.html">Explorar el archivo</a>
+              <a class="btn" href="autor.html">Ver comunidad</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Formulario válido -->
+        <form id="inv-form" hidden novalidate>
+          <div class="admin-note" id="inv-status" hidden style="margin-bottom:1rem"></div>
+
+          <section class="panel">
+            <div class="panel__head">
+              <h2 class="panel__title">1 · Tu ficha de creador<em>.</em></h2>
+              <span class="mono">Campos con * obligatorios</span>
+            </div>
+            <div class="panel__body">
+              <div class="admin-form">
+                <label class="field">
+                  <span>Nombre completo *</span>
+                  <input type="text" name="name" required placeholder="Tu nombre o firma artística">
+                </label>
+                <label class="field">
+                  <span>Alias (opcional)</span>
+                  <input type="text" name="alias" placeholder="Cómo firmas tu obra">
+                </label>
+                <label class="field">
+                  <span>Disciplina / rol *</span>
+                  <input type="text" name="role" required placeholder="Diseñador gráfico, ilustrador, artista visual…">
+                </label>
+                <label class="field">
+                  <span>Correo de contacto *</span>
+                  <input type="email" name="email" required placeholder="tu@correo.com">
+                </label>
+                <label class="field">
+                  <span>Ciudad / país</span>
+                  <input type="text" name="location" placeholder="Ciudad de México, México">
+                </label>
+                <label class="field">
+                  <span>Instagram (sin @)</span>
+                  <input type="text" name="instagram" placeholder="tu_usuario">
+                </label>
+                <label class="field">
+                  <span>Behance (usuario)</span>
+                  <input type="text" name="behance" placeholder="tu_usuario">
+                </label>
+                <label class="field">
+                  <span>Sitio web / portafolio</span>
+                  <input type="url" name="website" placeholder="https://…">
+                </label>
+                <label class="field field--wide">
+                  <span>Biografía corta</span>
+                  <textarea class="textarea" name="bio" rows="3" placeholder="2–3 líneas sobre tu práctica para tu ficha en Comunidad"></textarea>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" style="margin-top:1.25rem">
+            <div class="panel__head">
+              <h2 class="panel__title">2 · Tus obras<em>.</em></h2>
+              <span class="mono">Máximo <span id="inv-max-works">6</span> piezas · JPG, PNG o WebP</span>
+            </div>
+            <div class="panel__body">
+              <label class="field">
+                <span>Selecciona tus imágenes (se optimizan y suben directo a Supabase Storage)</span>
+                <input type="file" id="inv-files" accept="image/jpeg,image/png,image/webp" multiple>
+              </label>
+              <div id="inv-works-list"></div>
+              <div class="admin-actions" style="margin-top:1rem">
+                <button class="btn btn--solid" type="submit" id="inv-submit-btn">
+                  <iconify-icon icon="ph:paper-plane-tilt"></iconify-icon>
+                  Enviar obra para revisión
+                </button>
+              </div>
+            </div>
+          </section>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__bottom">
+      <span class="mono">2026 Mooral · impulsado por Lott Campuzano</span>
+      <nav class="site-footer__nav" aria-label="Enlaces del pie">
+        <a href="index.html">Inicio</a>
+        <a href="obra.html">Archivo</a>
+        <a href="autor.html">Comunidad</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/invitacion.js"></script>
+</body>
+</html>

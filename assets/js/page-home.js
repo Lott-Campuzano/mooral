@@ -1,32 +1,27 @@
 /* ============================================================
-   PORTADA · index.html
+   MOORAL · portada (index.html)
    ------------------------------------------------------------
-   Requisito del proyecto: la portada muestra ÚNICAMENTE el
-   nombre de la galería y una selección aleatoria de al menos 30
-   obras. No hay eslóganes, hero comercial ni llamadas genéricas.
-
-   El botón «Otra selección» vuelve a barajar las obras sin
-   recargar la página.
+   Muestra el nombre de la galería comunitaria y una selección
+   aleatoria de obras publicadas desde Supabase (con respaldo
+   local). El botón «Otra selección» baraja sin recargar.
    ============================================================ */
 (function () {
   "use strict";
 
-  const CONFIG = window.GC_CONFIG || {};
+  const CONFIG = window.MOORAL_CONFIG || window.GC_CONFIG || {};
   const HOME_COUNT = Number(CONFIG.gallery?.homeCount) || 30;
-
   const $ = (selector) => document.querySelector(selector);
 
   const grid = $("#home-grid");
   const stateBox = $("#home-state");
   const countNode = $("#home-count");
+  const artistsNode = $("#home-artists-count");
   const shuffleButton = $("#home-shuffle");
 
   let allWorks = [];
 
-  /* Genera y pinta una selección aleatoria nueva. */
   function paintRandomSelection() {
     const sample = window.GCGallery.randomSample(allWorks, HOME_COUNT);
-
     if (countNode) countNode.textContent = String(sample.length);
 
     window.GCGallery.renderGrid(grid, sample, {
@@ -35,11 +30,9 @@
       eager: 4
     });
 
-    // Si hay menos de 30 obras, se muestran todas y no se oculta nada.
     if (stateBox) stateBox.hidden = true;
   }
 
-  /* Estado vacío: manifiesto publicado sin obras. */
   function showEmpty() {
     if (grid) grid.innerHTML = "";
     if (countNode) countNode.textContent = "0";
@@ -48,12 +41,14 @@
     stateBox.hidden = false;
     stateBox.innerHTML = `
       <p class="mono">Sala en preparación</p>
-      <p class="state__title">La obra se está colgando.</p>
+      <p class="state__title">La obra comunitaria se está colgando.</p>
       <p class="state__text">
-        Todavía no hay piezas publicadas. Vuelve pronto.
+        Todavía no hay piezas publicadas. Si recibiste un enlace de invitación,
+        puedes enviar tu obra desde la página de invitación.
       </p>
       <div class="state__actions">
-        <a class="btn" href="autor.html">Conocer al autor</a>
+        <a class="btn" href="autor.html">Conocer la comunidad</a>
+        <a class="btn btn--solid" href="invitacion.html">Tengo invitación</a>
       </div>`;
   }
 
@@ -61,8 +56,13 @@
     if (!grid) return;
 
     try {
-      const { works } = await window.GCGallery.load();
+      const { works, creators } = await window.GCGallery.load();
       allWorks = works;
+
+      if (artistsNode) {
+        const n = creators.length;
+        artistsNode.textContent = `${n} ${n === 1 ? "creador" : "creadores"}`;
+      }
 
       if (!works.length) {
         showEmpty();
@@ -71,7 +71,7 @@
 
       paintRandomSelection();
     } catch (error) {
-      console.error("Galería Campuzano · portada:", error);
+      console.error("Mooral · portada:", error);
       if (stateBox) {
         stateBox.hidden = false;
         stateBox.innerHTML = `
@@ -86,7 +86,6 @@
     }
   }
 
-  // Barajar de nuevo sin recargar.
   shuffleButton?.addEventListener("click", () => {
     if (allWorks.length) paintRandomSelection();
   });

@@ -1,1159 +1,784 @@
 /* ============================================================
-   GALERÍA CAMPUZANO · lógica del panel
+   MOORAL · panel de administración conectado a Supabase
    ------------------------------------------------------------
-   Todo ocurre en el navegador. Este archivo:
-
-   1. Carga el borrador local o el manifiesto publicado.
-   2. Escanea los enlaces que se pegan en Fuentes.
-   3. Importa imágenes y conserva los metadatos existentes.
-   4. Edita, ordena, publica o elimina cada obra.
-   5. Descarga, copia e importa galeria.json.
-
-   No hay llamadas a un backend propio. La única red que se usa
-   es la API pública de Google Drive, y solo para los enlaces que
-   aparecen en el formulario.
+   Opera contra la Edge Function `community-api` de
+   `Bakend de sideprojects`:
+   1. Acceso protegido con clave verificada server-side (PBKDF2).
+   2. Envíos comunitarios pendientes -> Aprobar y publicar / Rechazar.
+   3. Invitaciones de un solo uso -> Generar, copiar enlace y revocar.
+   4. Catálogo vivo de obras -> Subir a Storage, editar, ordenar, borrar.
+   5. Directorio de creadores -> Crear, editar y activar/ocultar.
+   6. Registro de auditoría y cambio de clave de administrador.
    ============================================================ */
 (function () {
   "use strict";
 
-  const CONFIG = window.GC_CONFIG || {};
-  const MANIFEST_PATH = CONFIG.gallery?.manifest || "assets/data/galeria.json";
+  const $ = (sel, root = document) => root.querySelector(sel);
 
-  const $ = (selector, root = document) => root.querySelector(selector);
-  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-
-  /* Categorías visibles. Deben coincidir con gallery-core.js para
-     que el archivo público agrupe la obra con el mismo nombre. */
   const CATEGORIES = [
+    { value: "diseno", label: "Diseño" },
     { value: "dibujo", label: "Dibujo" },
+    { value: "ilustracion", label: "Ilustración" },
     { value: "fotografia", label: "Fotografía" },
     { value: "pintura", label: "Pintura" },
     { value: "mixta", label: "Técnica mixta" }
   ];
 
-  const SOURCE_LABELS = {
-    folder: "Carpeta",
-    file: "Archivo",
-    image: "Enlace",
-    demo: "Demo",
-    manual: "Manual"
-  };
-
   const state = {
-    manifest: null,
-    scan: [],
-    filter: "",
-    openId: null,
-    focusId: null,
-    origin: "empty",
-    dirty: false,
-    saveTimer: null,
-    scanning: false,
-    warnedStorage: false
+    authenticated: false,
+    loading: false,
+    stats: {},
+    invites: [],
+    submissions: [],
+    creators: [],
+    works: [],
+    auditLogs: [],
+    workFilter: "",
+    openWorkId: null,
+    subFilter: "pending"
   };
 
-  const els = {};
+  function esc(v) {
+    return String(v ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
 
-  /* ------------------------------------------------------------
-     UTILIDADES
-     ------------------------------------------------------------ */
-  function esc(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+  function fmtDate(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString("es-MX", {
+      day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
     });
   }
 
-  function safeUrl(value) {
-    return window.GCSite?.safeUrl ? window.GCSite.safeUrl(value) : String(value || "");
+  function catLabel(key) {
+    return CATEGORIES.find((c) => c.value === key)?.label || key || "Obra";
   }
-
-  function formatDate(value) {
-    return window.GCSite?.formatDate ? window.GCSite.formatDate(value) : String(value || "");
-  }
-
-  function normalize(value) {
-    return String(value || "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .trim();
-  }
-
-  function categoryLabel(key) {
-    return CATEGORIES.find((item) => item.value === key)?.label || "Sin categoría";
-  }
-
-  function timeLabel(iso) {
-    if (!iso) return "";
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
-  }
-
-  function manifestDateLabel() {
-    if (!state.manifest?.updatedAt) return "";
-    const date = new Date(state.manifest.updatedAt);
-    if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleDateString("es-MX", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric"
-    });
-  }
-
-  /* ------------------------------------------------------------
-     AVISOS FLOTANTES
-     ------------------------------------------------------------ */
-  const TOAST_ICONS = {
-    info: "ph:info",
-    ok: "ph:check-circle",
-    error: "ph:warning-circle",
-    warn: "ph:warning"
-  };
 
   function toast(message, type = "info") {
-    if (!els.toasts) return;
-
+    const host = $("#toasts");
+    if (!host) return;
+    const icons = { info: "ph:info", ok: "ph:check-circle", error: "ph:warning-circle", warn: "ph:warning" };
     const node = document.createElement("div");
     node.className = `toast toast--${type}`;
-    node.innerHTML = `
-      <iconify-icon icon="${TOAST_ICONS[type] || TOAST_ICONS.info}"></iconify-icon>
-      <span class="toast__text">${esc(message)}</span>`;
-    els.toasts.appendChild(node);
-
+    node.innerHTML = `<iconify-icon icon="${icons[type] || icons.info}"></iconify-icon><span class="toast__text">${esc(message)}</span>`;
+    host.appendChild(node);
     setTimeout(() => {
       node.style.opacity = "0";
-      node.style.transform = "translateY(6px)";
-      node.style.transition = "opacity .25s ease, transform .25s ease";
+      node.style.transition = "opacity .25s ease";
       setTimeout(() => node.remove(), 260);
     }, 4200);
   }
 
-  /* ------------------------------------------------------------
-     PERSISTENCIA DEL BORRADOR
-     ------------------------------------------------------------ */
-  function persistNow() {
-    state.manifest.updatedAt = new Date().toISOString();
-    state.origin = "draft";
-
-    const ok = window.GCManifest.saveDraft(state.manifest);
-    state.dirty = !ok;
-    clearTimeout(state.saveTimer);
-    state.saveTimer = null;
-
-    if (!ok && !state.warnedStorage) {
-      state.warnedStorage = true;
-      toast(
-        "El navegador no permitió guardar el borrador. Descarga el JSON para no perder cambios.",
-        "error"
-      );
-    }
-
-    updateMeta();
-    updateStats();
+  function inviteUrlFor(token) {
+    const base = new URL("invitacion.html", window.location.href).href;
+    return `${base}?token=${encodeURIComponent(token)}`;
   }
 
-  function scheduleSave() {
-    state.dirty = true;
-    clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(persistNow, 320);
-  }
-
-  /* ------------------------------------------------------------
-     ESTADÍSTICAS Y ESTADO
-     ------------------------------------------------------------ */
-  function counts() {
-    const works = state.manifest?.works || [];
-    const published = works.filter((work) => work.published !== false).length;
-    return {
-      total: works.length,
-      published,
-      drafts: works.length - published,
-      sources: state.manifest?.sources?.length || 0
-    };
-  }
-
-  function updateStats() {
-    const data = counts();
-
-    if (els.statTotal) els.statTotal.textContent = String(data.total);
-    if (els.statPublished) els.statPublished.textContent = String(data.published);
-    if (els.statDrafts) {
-      els.statDrafts.textContent = `${data.drafts} ${
-        data.drafts === 1 ? "en borrador" : "en borrador"
-      }`;
-    }
-    if (els.statSources) els.statSources.textContent = String(data.sources);
-
-    if (els.worksBadge) {
-      els.worksBadge.textContent = `${data.total} ${data.total === 1 ? "obra" : "obras"}`;
-    }
-
-    if (els.sourceCount) {
-      els.sourceCount.textContent = `${data.sources} ${
-        data.sources === 1 ? "fuente" : "fuentes"
-      }`;
-    }
-
-    if (els.publishStatus) {
-      els.publishStatus.textContent = data.total
-        ? `${data.published} publicadas`
-        : "Sin obra";
-      els.publishStatus.className = "badge badge--draft";
+  async function copyText(text, okMsg = "Enlace copiado.") {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(okMsg, "ok");
+    } catch {
+      window.prompt("Copia este texto:", text);
     }
   }
 
-  function updateMeta() {
-    if (!els.adminUpdated) return;
-
-    if (state.origin === "published" && !state.dirty) {
-      const date = manifestDateLabel();
-      els.adminUpdated.textContent = date
-        ? `Manifiesto publicado · ${date}`
-        : "Manifiesto publicado";
-      return;
-    }
-
-    if (state.manifest?.updatedAt) {
-      els.adminUpdated.textContent = `Borrador guardado · ${timeLabel(
-        state.manifest.updatedAt
-      )}`;
-      return;
-    }
-
-    els.adminUpdated.textContent = "Borrador sin guardar";
+  function setAuthView(authed) {
+    state.authenticated = authed;
+    const gate = $("#admin-gate");
+    const app = $("#admin-app");
+    const logoutBtn = $("#admin-logout");
+    if (gate) gate.hidden = authed;
+    if (app) app.hidden = !authed;
+    if (logoutBtn) logoutBtn.hidden = !authed;
   }
 
-  /* ------------------------------------------------------------
-     API KEY DE DRIVE
-     ------------------------------------------------------------ */
-  function renderApiStatus() {
-    if (!els.apiStatus) return;
+  async function refreshDashboard(silent = false) {
+    if (state.loading) return;
+    state.loading = true;
+    const syncLabel = $("#admin-updated");
+    if (syncLabel && !silent) syncLabel.textContent = "Sincronizando con Supabase…";
 
-    const configured = window.GCDrive?.isConfigured?.() || false;
-
-    els.apiStatus.innerHTML = configured
-      ? `<span class="badge badge--ok"><iconify-icon icon="ph:check"></iconify-icon> API key activa</span>
-         <span class="mono">Lectura de enlaces pegados</span>`
-      : `<span class="badge badge--warn"><iconify-icon icon="ph:key"></iconify-icon> API key pendiente</span>
-         <span class="mono">La demo sigue disponible</span>`;
-
-    if (els.apiDetail) {
-      els.apiDetail.textContent = configured
-        ? "Solo se consultan las carpetas que pegues en Fuentes."
-        : "Abre assets/js/config.js y pega la key en drive.apiKey.";
-    }
-
-    if (els.driveGuide) els.driveGuide.hidden = configured;
-  }
-
-  /* ------------------------------------------------------------
-     FUENTES
-     ------------------------------------------------------------ */
-  function ensureSource(source) {
-    if (!source?.id) return;
-    const sources = state.manifest.sources;
-    const exists = sources.some((item) => item.id === source.id && item.type === source.type);
-    if (exists) return;
-
-    sources.push({
-      id: source.id,
-      type: source.type || "folder",
-      folderId: source.folderId || "",
-      fileId: source.fileId || "",
-      url: source.url || "",
-      input: source.input || "",
-      title: source.title || "",
-      addedAt: new Date().toISOString()
-    });
-  }
-
-  function renderSources() {
-    if (!els.sourcesList) return;
-
-    const sources = state.manifest?.sources || [];
-    if (els.sourcesLabel) els.sourcesLabel.hidden = sources.length === 0;
-
-    els.sourcesList.innerHTML = sources
-      .map((source) => {
-        const works = state.manifest.works.filter((work) => work.sourceId === source.id).length;
-        const url = safeUrl(source.url || "");
-        const title = source.title || source.input || "Fuente sin título";
-        const link = url
-          ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir</a>`
-          : "";
-
-        return `
-          <div class="source-row" data-source-id="${esc(source.id)}">
-            <span class="badge">${esc(SOURCE_LABELS[source.type] || "Fuente")}</span>
-            <span class="source-row__title" title="${esc(title)}">
-              ${esc(title)} ${link}
-            </span>
-            <span class="mono">${works} ${works === 1 ? "obra" : "obras"}</span>
-            <button class="btn btn--small" type="button" data-source-remove="${esc(source.id)}">
-              Quitar
-            </button>
-          </div>`;
-      })
-      .join("");
-  }
-
-  /* ------------------------------------------------------------
-     ESCANEO
-     ------------------------------------------------------------ */
-  function scanIcon(entry) {
-    if (entry.status === "loading") return "ph:hourglass";
-    if (entry.status === "ok") return "ph:check-circle";
-    return "ph:warning-circle";
-  }
-
-  function scanTitle(entry) {
-    if (entry.status === "pending") return "En espera";
-    if (entry.status === "loading") return "Leyendo enlace…";
-    if (entry.status === "error") return "No se pudo leer";
-    if (entry.source?.type === "folder") {
-      const total = entry.files?.length || 0;
-      return `Carpeta pública · ${total} ${total === 1 ? "imagen" : "imágenes"}`;
-    }
-    if (entry.source?.type === "file") return `Archivo · ${entry.source.title || "imagen"}`;
-    return `Imagen externa · ${entry.source?.title || "enlace"}`;
-  }
-
-  function scanDetail(entry) {
-    if (entry.status === "error") return entry.error || "Error desconocido";
-    if (entry.status === "loading") return entry.input;
-    if (entry.status !== "ok") return entry.input;
-    return entry.source?.url || entry.input;
-  }
-
-  function renderScan() {
-    if (!els.scanResults) return;
-
-    const entries = state.scan;
-    els.scanResults.innerHTML = entries
-      .map((entry, index) => {
-        const count = entry.files?.length || 0;
-        const canImport = entry.status === "ok" && count > 0;
-        const action = canImport
-          ? `<button class="btn btn--small" type="button" data-scan-import="${index}">
-               Importar ${count}
-             </button>`
-          : "";
-
-        return `
-          <div class="scan-row scan-row--${esc(entry.status || "pending")}">
-            <iconify-icon icon="${scanIcon(entry)}"></iconify-icon>
-            <span class="scan-row__text">
-              <span class="scan-row__title">${esc(scanTitle(entry))}</span>
-              <span class="scan-row__detail" title="${esc(scanDetail(entry))}">
-                ${esc(scanDetail(entry))}
-              </span>
-            </span>
-            ${action}
-          </div>`;
-      })
-      .join("");
-
-    const hasImportable = entries.some(
-      (entry) => entry.status === "ok" && (entry.files?.length || 0) > 0
-    );
-
-    if (els.importAll) els.importAll.disabled = !hasImportable || state.scanning;
-    if (els.scanSources) els.scanSources.disabled = state.scanning;
-  }
-
-  async function scanSources() {
-    if (state.scanning) return;
-
-    const raw = els.sourceInput?.value || "";
-    const lines = raw
-      .split(/\n+/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    if (!lines.length) {
-      toast("Pega al menos un enlace de Google Drive o una URL de imagen.", "warn");
-      els.sourceInput?.focus();
-      return;
-    }
-
-    if (!window.GCDrive?.isConfigured?.()) {
-      if (els.driveGuide) els.driveGuide.hidden = false;
-      toast("Falta la API key de Google Drive en assets/js/config.js.", "error");
-      return;
-    }
-
-    state.scanning = true;
-    state.scan = lines.map((input) => ({ input, status: "pending" }));
-    renderScan();
-
-    let ok = 0;
-    let failed = 0;
-
-    for (let index = 0; index < state.scan.length; index += 1) {
-      const entry = state.scan[index];
-      entry.status = "loading";
-      renderScan();
-
-      const result = await window.GCDrive.scanSource(entry.input);
-
-      if (result?.ok) {
-        state.scan[index] = { ...entry, ...result, status: "ok" };
-        ok += 1;
+    try {
+      const data = await window.MooralAPI.adminDashboard();
+      state.stats = data.stats || {};
+      state.invites = data.invites || [];
+      state.submissions = data.submissions || [];
+      state.creators = data.creators || [];
+      state.works = data.works || [];
+      state.auditLogs = data.auditLogs || [];
+      if (syncLabel) syncLabel.textContent = `Supabase conectado · ${fmtDate(new Date().toISOString())}`;
+      renderAll();
+    } catch (err) {
+      if (err.status === 401) {
+        setAuthView(false);
+        toast("Sesión expirada. Vuelve a iniciar sesión.", "warn");
       } else {
-        state.scan[index] = {
-          ...entry,
-          status: "error",
-          error: result?.error || "No se pudo leer el enlace."
-        };
-        failed += 1;
+        toast(err.message || "Error cargando el panel.", "error");
       }
-
-      renderScan();
-    }
-
-    state.scanning = false;
-    renderScan();
-
-    if (!failed) {
-      toast(`${ok} ${ok === 1 ? "fuente lista" : "fuentes listas"} para importar.`, "ok");
-    } else if (ok) {
-      toast(`${ok} fuentes listas · ${failed} con problemas.`, "warn");
-    } else {
-      toast("No se pudo leer ninguna fuente. Revisa los enlaces y la API key.", "error");
+    } finally {
+      state.loading = false;
     }
   }
 
-  /* ------------------------------------------------------------
-     IMPORTACIÓN DE IMÁGENES
-     Conserva los metadatos por fileId: si una obra ya existe, no
-     se sobrescribe. Así puedes reimportar una carpeta sin perder
-     títulos, fechas ni descripciones.
-     ------------------------------------------------------------ */
-  function nextOrder() {
-    const works = state.manifest.works;
-    if (!works.length) return 0;
-    return Math.max(...works.map((work) => Number(work.sortOrder) || 0)) + 1;
-  }
-
-  function findExisting(candidate) {
-    return state.manifest.works.find((work) => {
-      if (candidate.fileId && work.fileId === candidate.fileId) return true;
-      if (candidate.imageUrl && work.imageUrl === candidate.imageUrl) return true;
-      return false;
-    });
-  }
-
-  function importEntry(entry) {
-    let added = 0;
-    let skipped = 0;
-
-    (entry.files || []).forEach((file) => {
-      const candidate = window.GCDrive.workFromImport(file, entry.source);
-      const existing = findExisting(candidate);
-
-      if (existing) {
-        skipped += 1;
-        return;
-      }
-
-      candidate.sortOrder = nextOrder();
-      state.manifest.works.push(candidate);
-      added += 1;
-    });
-
-    if (added) ensureSource(entry.source);
-    return { added, skipped };
-  }
-
-  function importScanAt(index) {
-    const entry = state.scan[index];
-    if (!entry || entry.status !== "ok") return;
-
-    const { added, skipped } = importEntry(entry);
-
-    if (!added && !skipped) {
-      toast("Esa fuente no contiene imágenes.", "warn");
-      return;
-    }
-
-    if (added) {
-      state.origin = "draft";
-      persistNow();
-      renderSources();
-      renderWorks();
-      toast(
-        `${added} ${added === 1 ? "obra importada" : "obras importadas"}${
-          skipped ? ` · ${skipped} ya existían` : ""
-        }.`,
-        "ok"
-      );
-    } else {
-      toast("Todas las imágenes de esa fuente ya estaban en el borrador.", "info");
-    }
-  }
-
-  function importAllScanned() {
-    let added = 0;
-    let skipped = 0;
-
-    state.scan.forEach((entry) => {
-      if (entry.status !== "ok") return;
-      const result = importEntry(entry);
-      added += result.added;
-      skipped += result.skipped;
-    });
-
-    if (!added) {
-      toast(
-        skipped
-          ? "Todas las imágenes ya estaban en el borrador."
-          : "No hay imágenes listas para importar.",
-        skipped ? "info" : "warn"
-      );
-      return;
-    }
-
-    state.origin = "draft";
-    persistNow();
-    renderSources();
+  function renderAll() {
+    renderStats();
+    renderSubmissions();
+    renderInvites();
+    renderNewWorkCreators();
     renderWorks();
-    toast(
-      `${added} ${added === 1 ? "obra importada" : "obras importadas"}${
-        skipped ? ` · ${skipped} ya existían` : ""
-      }.`,
-      "ok"
-    );
+    renderCreators();
+    renderAudit();
   }
 
-  /* ------------------------------------------------------------
-     TARJETAS EDITABLES
-     ------------------------------------------------------------ */
-  function thumbFor(work) {
-    const url = window.GCDrive?.imageUrlFor(work, 320) || work.imageUrl || "";
-    return safeUrl(url);
+  function renderStats() {
+    const s = state.stats;
+    if ($("#stat-total")) $("#stat-total").textContent = String(s.totalWorks ?? 0);
+    if ($("#stat-published")) $("#stat-published").textContent = String(s.publishedWorks ?? 0);
+    if ($("#stat-pending")) $("#stat-pending").textContent = String(s.pendingSubmissions ?? 0);
+    if ($("#stat-invites")) $("#stat-invites").textContent = String(s.activeInvites ?? 0);
+    if ($("#stat-creators")) $("#stat-creators").textContent = String(s.totalCreators ?? 0);
+    if ($("#subs-badge")) $("#subs-badge").textContent = `${s.pendingSubmissions ?? 0} pendientes`;
+    if ($("#invites-badge")) $("#invites-badge").textContent = `${s.activeInvites ?? 0} activas`;
+    if ($("#works-badge")) $("#works-badge").textContent = `${s.totalWorks ?? 0} obras`;
+    if ($("#creators-badge")) $("#creators-badge").textContent = `${state.creators.length} creadores`;
   }
 
-  function workMeta(work) {
-    return [formatDate(work.date), work.technique, categoryLabel(work.category)]
-      .filter(Boolean)
-      .join(" · ");
-  }
+  function renderSubmissions() {
+    const host = $("#submissions-list");
+    if (!host) return;
+    const list = state.submissions.filter((s) => state.subFilter === "all" || s.status === state.subFilter);
 
-  function flagsFor(work) {
-    const parts = [];
-    parts.push(
-      work.published !== false
-        ? '<span class="badge badge--ok">Publicada</span>'
-        : '<span class="badge badge--draft">Borrador</span>'
-    );
-    if (work.featured) parts.push('<span class="badge badge--accent">Destacada</span>');
-    return parts.join("");
-  }
-
-  function categoryOptions(current) {
-    const options = CATEGORIES.map(
-      (item) =>
-        `<option value="${esc(item.value)}" ${
-          item.value === current ? "selected" : ""
-        }>${esc(item.label)}</option>`
-    );
-
-    if (current && !CATEGORIES.some((item) => item.value === current)) {
-      options.push(
-        `<option value="${esc(current)}" selected>${esc(current)} (personalizada)</option>`
-      );
+    if (!list.length) {
+      host.innerHTML = `<div class="admin-empty"><p class="mono">Sin envíos en esta vista</p><p>Cuando un artista use su enlace de invitación, su entrega aparecerá aquí para curaduría.</p></div>`;
+      return;
     }
 
-    return options.join("");
-  }
+    host.innerHTML = list
+      .map((sub) => {
+        const works = Array.isArray(sub.works) ? sub.works : [];
+        const badgeClass =
+          sub.status === "approved" ? "badge--ok" : sub.status === "rejected" ? "badge--warn" : "badge--accent";
+        const statusText =
+          sub.status === "approved" ? "Aprobado" : sub.status === "rejected" ? "Rechazado" : "Pendiente";
 
-  function workCard(work) {
-    const image = thumbFor(work);
-    const open = state.openId === work.id ? "open" : "";
-    const featured = work.featured ? "checked" : "";
-    const published = work.published !== false ? "checked" : "";
-
-    return `
-      <details class="admin-work ${work.published !== false ? "" : "is-draft"}"
-               data-work-id="${esc(work.id)}" ${open}>
-        <summary class="admin-work__summary">
-          <span class="admin-thumb">
+        return `
+          <article class="sub-card" data-sub-id="${esc(sub.id)}">
+            <div class="sub-card__head">
+              <div>
+                <h3 class="sub-card__title">${esc(sub.creator_name)}${sub.creator_alias ? ` <em>(${esc(sub.creator_alias)})</em>` : ""}</h3>
+                <p class="mono">${esc(sub.creator_role || "Artista invitado")} · ${esc(sub.creator_email)}${sub.creator_location ? ` · ${esc(sub.creator_location)}` : ""}</p>
+                <p class="mono" style="margin-top:0.25rem;color:var(--muted)">Token: ${esc(sub.invite_token)} · ${fmtDate(sub.created_at)}</p>
+              </div>
+              <span class="badge ${badgeClass}">${statusText}</span>
+            </div>
+            ${sub.creator_bio ? `<p class="sub-card__bio">${esc(sub.creator_bio)}</p>` : ""}
+            <div class="sub-works-grid">
+              ${works
+                .map(
+                  (w) => `
+                <figure class="sub-work-item">
+                  <a href="${esc(w.image_url)}" target="_blank" rel="noopener noreferrer">
+                    <img src="${esc(w.image_url)}" alt="${esc(w.title)}" loading="lazy">
+                  </a>
+                  <figcaption>
+                    <strong>${esc(w.title)}</strong>
+                    <span class="mono">${esc(catLabel(w.category))} · ${esc(w.date_label || "")}</span>
+                    ${w.technique ? `<span class="mono">${esc(w.technique)}</span>` : ""}
+                    ${w.description ? `<p>${esc(w.description)}</p>` : ""}
+                  </figcaption>
+                </figure>`
+                )
+                .join("")}
+            </div>
             ${
-              image
-                ? `<img src="${esc(image)}" alt="" loading="lazy" decoding="async">`
+              sub.status === "pending"
+                ? `<div class="sub-card__actions">
+                     <input type="text" class="sub-note-input" placeholder="Nota curatorial opcional…" data-note-for="${esc(sub.id)}">
+                     <button class="btn btn--solid" type="button" data-sub-approve="${esc(sub.id)}">
+                       <iconify-icon icon="ph:check"></iconify-icon> Aprobar y publicar (${works.length})
+                     </button>
+                     <button class="btn btn--danger" type="button" data-sub-reject="${esc(sub.id)}">
+                       <iconify-icon icon="ph:x"></iconify-icon> Rechazar
+                     </button>
+                   </div>`
+                : sub.reviewer_note
+                ? `<p class="mono" style="margin-top:0.75rem">Nota: ${esc(sub.reviewer_note)}</p>`
                 : ""
             }
-          </span>
-
-          <span class="admin-work__id">
-            <span class="admin-work__title">${esc(work.title || "Sin título")}</span>
-            <span class="admin-work__meta">${esc(workMeta(work) || "Sin datos todavía")}</span>
-          </span>
-
-          <span class="admin-work__flags">${flagsFor(work)}</span>
-
-          <span class="admin-work__tools">
-            <button class="btn btn--small" type="button" data-action="up" data-id="${esc(
-              work.id
-            )}" title="Subir" aria-label="Subir ${esc(work.title || "obra")}">
-              <iconify-icon icon="ph:arrow-up"></iconify-icon>
-            </button>
-            <button class="btn btn--small" type="button" data-action="down" data-id="${esc(
-              work.id
-            )}" title="Bajar" aria-label="Bajar ${esc(work.title || "obra")}">
-              <iconify-icon icon="ph:arrow-down"></iconify-icon>
-            </button>
-          </span>
-        </summary>
-
-        <div class="admin-work__body">
-          <div class="admin-form">
-            <label class="field">
-              <span>Título</span>
-              <input type="text" data-field="title" value="${esc(
-                work.title || ""
-              )}" placeholder="Sin título">
-            </label>
-
-            <label class="field">
-              <span>Año o fecha</span>
-              <input type="text" data-field="date" value="${esc(
-                work.date || ""
-              )}" placeholder="2025 o 2025-04-12">
-            </label>
-
-            <label class="field">
-              <span>Técnica</span>
-              <input type="text" data-field="technique" value="${esc(
-                work.technique || ""
-              )}" placeholder="Carbón sobre papel">
-            </label>
-
-            <label class="field">
-              <span>Medidas</span>
-              <input type="text" data-field="dimensions" value="${esc(
-                work.dimensions || ""
-              )}" placeholder="100 × 125 cm">
-            </label>
-
-            <label class="field">
-              <span>Categoría</span>
-              <select data-field="category">${categoryOptions(work.category)}</select>
-            </label>
-
-            <label class="field">
-              <span>Orden de curaduría</span>
-              <input type="number" data-field="sortOrder" value="${Number(
-                work.sortOrder
-              ) || 0}" step="1">
-            </label>
-
-            <label class="field field--wide">
-              <span>URL de imagen (Drive o enlace directo)</span>
-              <input type="text" data-field="imageUrl" value="${esc(
-                work.imageUrl || ""
-              )}" placeholder="https://drive.google.com/thumbnail?id=…">
-            </label>
-
-            <label class="field field--wide">
-              <span>Descripción</span>
-              <textarea class="textarea" data-field="description" placeholder="Notas de la obra, serie o proceso">${esc(
-                work.description || ""
-              )}</textarea>
-            </label>
-          </div>
-
-          <div class="admin-work__foot">
-            <div class="admin-checks">
-              <label class="check">
-                <input type="checkbox" data-field="featured" ${featured}>
-                Destacada
-              </label>
-              <label class="check">
-                <input type="checkbox" data-field="published" ${published}>
-                Publicada
-              </label>
-              <span class="mono">${esc(work.fileId ? `Drive · ${work.fileId}` : "Enlace local")}</span>
-            </div>
-
-            <div class="admin-actions">
-              ${
-                image
-                  ? `<a class="btn btn--small" href="${esc(
-                      image
-                    )}" target="_blank" rel="noopener noreferrer">Ver imagen</a>`
-                  : ""
-              }
-              <button class="btn btn--small btn--danger" type="button" data-action="remove" data-id="${esc(
-                work.id
-              )}">
-                <iconify-icon icon="ph:trash"></iconify-icon>
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </div>
-      </details>`;
+          </article>`;
+      })
+      .join("");
   }
 
-  function renderEmpty(message) {
-    if (!els.worksEmpty) return;
-    els.worksEmpty.hidden = false;
-    els.worksEmpty.innerHTML = `
-      <p class="mono">${state.filter ? "Sin coincidencias" : "Sin obra todavía"}</p>
-      <p>${esc(message)}</p>`;
+  function renderInvites() {
+    const host = $("#invites-list");
+    if (!host) return;
+    if (!state.invites.length) {
+      host.innerHTML = `<div class="admin-empty"><p class="mono">Sin invitaciones generadas todavía.</p></div>`;
+      return;
+    }
+
+    host.innerHTML = state.invites
+      .map((inv) => {
+        const expired = inv.expires_at && new Date(inv.expires_at).getTime() <= Date.now();
+        const status = expired && inv.status === "active" ? "expired" : inv.status;
+        const badgeCls =
+          status === "active" ? "badge--ok" : status === "used" ? "badge--draft" : "badge--warn";
+        const labelMap = { active: "Activa", used: "Usada", revoked: "Revocada", expired: "Expirada" };
+        const url = inviteUrlFor(inv.token);
+
+        return `
+          <div class="source-row" data-invite-id="${esc(inv.id)}">
+            <span class="badge ${badgeCls}">${labelMap[status] || status}</span>
+            <span class="source-row__title">
+              <code>${esc(inv.token)}</code>
+              ${inv.label ? ` · ${esc(inv.label)}` : ""}
+              <span class="mono" style="display:block;color:var(--muted)">Máx. ${inv.max_works} obras · creada ${fmtDate(inv.created_at)}${inv.expires_at ? ` · vence ${fmtDate(inv.expires_at)}` : ""}</span>
+            </span>
+            <div class="admin-actions">
+              ${
+                status === "active"
+                  ? `<button class="btn btn--small" type="button" data-copy-invite="${esc(url)}">Copiar enlace</button>
+                     <button class="btn btn--small btn--danger" type="button" data-revoke-invite="${esc(inv.id)}">Revocar</button>`
+                  : ""
+              }
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderNewWorkCreators() {
+    const sel = $("#new-work-creator");
+    if (!sel) return;
+    sel.innerHTML = state.creators
+      .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
+      .join("");
   }
 
   function renderWorks() {
-    if (!els.worksList) return;
+    const host = $("#works-list");
+    const empty = $("#works-empty");
+    if (!host) return;
+    const q = state.workFilter.trim().toLowerCase();
+    const list = state.works.filter((w) => {
+      if (!q) return true;
+      return `${w.title} ${w.creator_name} ${w.technique} ${w.date_label} ${w.category}`.toLowerCase().includes(q);
+    });
 
-    const all = state.manifest?.works || [];
-    const query = normalize(state.filter);
+    if (!list.length) {
+      host.innerHTML = "";
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
 
-    const filtered = window.GCManifest
-      .sortedWorks(all)
-      .filter((work) => {
-        if (!query) return true;
-        return normalize(
-          [work.title, work.technique, work.date, work.description, categoryLabel(work.category)].join(
-            " "
-          )
-        ).includes(query);
-      });
+    host.innerHTML = list
+      .map((w) => {
+        const open = state.openWorkId === w.id ? "open" : "";
+        return `
+          <details class="admin-work ${w.is_published ? "" : "is-draft"}" data-work-id="${esc(w.id)}" ${open}>
+            <summary class="admin-work__summary">
+              <span class="admin-thumb">${w.image_url ? `<img src="${esc(w.image_url)}" alt="" loading="lazy">` : ""}</span>
+              <span class="admin-work__id">
+                <span class="admin-work__title">${esc(w.title)}</span>
+                <span class="admin-work__meta">${esc([w.creator_name, w.date_label, w.technique, catLabel(w.category)].filter(Boolean).join(" · "))}</span>
+              </span>
+              <span class="admin-work__flags">
+                <span class="badge ${w.is_published ? "badge--ok" : "badge--draft"}">${w.is_published ? "Publicada" : "Oculta"}</span>
+                ${w.featured ? `<span class="badge badge--accent">Destacada</span>` : ""}
+              </span>
+              <span class="admin-work__tools">
+                <button class="btn btn--small" type="button" data-work-move="up" data-id="${esc(w.id)}" title="Subir"><iconify-icon icon="ph:arrow-up"></iconify-icon></button>
+                <button class="btn btn--small" type="button" data-work-move="down" data-id="${esc(w.id)}" title="Bajar"><iconify-icon icon="ph:arrow-down"></iconify-icon></button>
+              </span>
+            </summary>
+            <div class="admin-work__body">
+              <form class="admin-form" data-work-form="${esc(w.id)}">
+                <label class="field">
+                  <span>Título</span>
+                  <input type="text" name="title" value="${esc(w.title)}" required>
+                </label>
+                <label class="field">
+                  <span>Creador</span>
+                  <select name="creator_id">
+                    ${state.creators
+                      .map((c) => `<option value="${esc(c.id)}" ${c.id === w.creator_id ? "selected" : ""}>${esc(c.name)}</option>`)
+                      .join("")}
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Año / fecha</span>
+                  <input type="text" name="date_label" value="${esc(w.date_label)}">
+                </label>
+                <label class="field">
+                  <span>Disciplina</span>
+                  <select name="category">
+                    ${CATEGORIES.map((c) => `<option value="${c.value}" ${c.value === w.category ? "selected" : ""}>${c.label}</option>`).join("")}
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Técnica</span>
+                  <input type="text" name="technique" value="${esc(w.technique)}">
+                </label>
+                <label class="field">
+                  <span>Medidas</span>
+                  <input type="text" name="dimensions" value="${esc(w.dimensions)}">
+                </label>
+                <label class="field field--wide">
+                  <span>URL de imagen</span>
+                  <input type="text" name="image_url" value="${esc(w.image_url)}" required>
+                </label>
+                <label class="field field--wide">
+                  <span>Descripción</span>
+                  <textarea class="textarea" name="description" rows="2">${esc(w.description)}</textarea>
+                </label>
+                <div class="admin-work__foot field--wide">
+                  <div class="admin-checks">
+                    <label class="check"><input type="checkbox" name="is_published" ${w.is_published ? "checked" : ""}> Publicada</label>
+                    <label class="check"><input type="checkbox" name="featured" ${w.featured ? "checked" : ""}> Destacada</label>
+                  </div>
+                  <div class="admin-actions">
+                    <button class="btn btn--solid btn--small" type="submit">Guardar cambios</button>
+                    <button class="btn btn--small btn--danger" type="button" data-work-delete="${esc(w.id)}">Eliminar</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </details>`;
+      })
+      .join("");
+  }
 
-    if (!all.length) {
-      els.worksList.innerHTML = "";
-      renderEmpty(
-        "Pega enlaces de Drive en Fuentes o carga las 32 obras de demostración desde Publicar."
-      );
+  function renderCreators() {
+    const host = $("#creators-list");
+    if (!host) return;
+    if (!state.creators.length) {
+      host.innerHTML = `<p class="mono">No hay creadores registrados.</p>`;
       return;
     }
 
-    if (!filtered.length) {
-      els.worksList.innerHTML = "";
-      renderEmpty("Ninguna obra coincide con esa búsqueda. Prueba con otro término.");
-      return;
-    }
-
-    if (els.worksEmpty) els.worksEmpty.hidden = true;
-    els.worksList.innerHTML = filtered.map(workCard).join("");
-
-    // Después de re-renderizar, enfocamos la obra recién creada.
-    if (state.focusId) {
-      const card = els.worksList.querySelector(
-        `[data-work-id="${CSS.escape(state.focusId)}"]`
-      );
-      state.focusId = null;
-      if (card) {
-        card.open = true;
-        const input = card.querySelector('[data-field="title"]');
-        input?.focus();
-        input?.select?.();
-      }
-    }
-  }
-
-  /* Actualiza la tarjeta sin volver a pintar toda la lista: así el
-     cursor no salta mientras se escribe. */
-  function updateCard(card, work) {
-    if (!card || !work) return;
-
-    card.classList.toggle("is-draft", work.published === false);
-
-    const title = $(".admin-work__title", card);
-    if (title) title.textContent = work.title || "Sin título";
-
-    const meta = $(".admin-work__meta", card);
-    if (meta) meta.textContent = workMeta(work) || "Sin datos todavía";
-
-    const flags = $(".admin-work__flags", card);
-    if (flags) flags.innerHTML = flagsFor(work);
-
-    const thumb = $(".admin-thumb img", card);
-    const src = thumbFor(work);
-    if (thumb && src) thumb.src = src;
-  }
-
-  function findWork(id) {
-    return state.manifest.works.find((work) => work.id === id);
-  }
-
-  function reorder(id, direction) {
-    const ordered = window.GCManifest.sortedWorks(state.manifest.works);
-    const index = ordered.findIndex((work) => work.id === id);
-    const target = index + direction;
-
-    if (index < 0 || target < 0 || target >= ordered.length) return;
-
-    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
-    ordered.forEach((work, position) => {
-      work.sortOrder = position;
-    });
-
-    persistNow();
-    renderWorks();
-  }
-
-  function removeWork(id) {
-    const work = findWork(id);
-    if (!work) return;
-
-    const label = work.title || "esta obra";
-    if (!window.confirm(`¿Eliminar «${label}» del borrador? Esta acción no toca el archivo ya publicado.`)) {
-      return;
-    }
-
-    state.manifest.works = state.manifest.works.filter((item) => item.id !== id);
-    state.manifest.works.forEach((item, index) => {
-      item.sortOrder = index;
-    });
-
-    persistNow();
-    renderWorks();
-    renderSources();
-    toast("Obra eliminada del borrador.", "ok");
-  }
-
-  function handleField(event) {
-    const target = event.target.closest("[data-field]");
-    if (!target) return;
-
-    const card = target.closest("[data-work-id]");
-    const work = card ? findWork(card.dataset.workId) : null;
-    if (!work) return;
-
-    const field = target.dataset.field;
-
-    if (target.type === "checkbox") {
-      work[field] = target.checked;
-    } else if (target.type === "number") {
-      work[field] = Number(target.value) || 0;
-    } else {
-      work[field] = target.value;
-    }
-
-    updateCard(card, work);
-    updateStats();
-    scheduleSave();
-  }
-
-  function handleWorkClick(event) {
-    const button = event.target.closest("[data-action]");
-    if (!button) return;
-
-    // Los botones viven dentro de <summary>: evitamos que el
-    // navegador abra o cierre la ficha al pulsarlos.
-    event.preventDefault();
-    event.stopPropagation();
-
-    const id = button.dataset.id;
-    if (!id) return;
-
-    if (button.dataset.action === "remove") removeWork(id);
-    if (button.dataset.action === "up") reorder(id, -1);
-    if (button.dataset.action === "down") reorder(id, 1);
-  }
-
-  function addManualWork() {
-    const id = `w_manual_${Date.now().toString(36)}`;
-
-    state.manifest.works.push({
-      id,
-      fileId: "",
-      imageUrl: "",
-      sourceId: "manual",
-      sourceName: "Manual",
-      sourceType: "manual",
-      title: "Nueva obra",
-      date: "",
-      technique: "",
-      dimensions: "",
-      category: "dibujo",
-      description: "",
-      featured: false,
-      published: false,
-      sortOrder: nextOrder(),
-      width: 0,
-      height: 0,
-      addedAt: new Date().toISOString()
-    });
-
-    state.openId = id;
-    state.focusId = id;
-    state.origin = "draft";
-    persistNow();
-    renderWorks();
-    toast("Ficha vacía añadida. Completa sus datos y marca «Publicada».", "ok");
-  }
-
-  /* ------------------------------------------------------------
-     PUBLICACIÓN E IMPORTACIÓN
-     ------------------------------------------------------------ */
-  function downloadManifest() {
-    if (!state.manifest.works.length) {
-      const proceed = window.confirm(
-        "No hay obras en el borrador. ¿Descargar un archivo vacío para mostrar la sala en preparación?"
-      );
-      if (!proceed) return;
-    }
-
-    persistNow();
-    window.GCManifest.download(state.manifest);
-    toast(`${MANIFEST_PATH} generado. Colócalo en assets/data/.`, "ok");
-  }
-
-  async function copyManifest() {
-    try {
-      await window.GCManifest.copy(state.manifest);
-      toast("JSON copiado al portapapeles.", "ok");
-    } catch (error) {
-      toast("El navegador no permitió copiar. Usa «Descargar JSON».", "error");
-    }
-  }
-
-  async function importManifestFile(file) {
-    if (!file) return;
-
-    try {
-      const manifest = await window.GCManifest.parseFile(file);
-      state.manifest = manifest;
-      state.origin = "draft";
-      state.scan = [];
-      state.openId = null;
-      persistNow();
-      renderScan();
-      renderWorks();
-      renderSources();
-      toast(
-        `Archivo importado: ${manifest.works.length} ${
-          manifest.works.length === 1 ? "obra" : "obras"
-        }.`,
-        "ok"
-      );
-    } catch (error) {
-      toast(error.message || "No se pudo leer el archivo JSON.", "error");
-    }
-  }
-
-  function loadDemo() {
-    if (
-      !window.confirm(
-        "Esto reemplaza el borrador actual con las 32 obras de demostración. ¿Continuar?"
+    host.innerHTML = state.creators
+      .map(
+        (c) => `
+      <details class="admin-work">
+        <summary class="admin-work__summary">
+          <span class="admin-work__id" style="grid-column: 1 / 3">
+            <span class="admin-work__title">${esc(c.name)}${c.alias ? ` (${esc(c.alias)})` : ""}</span>
+            <span class="admin-work__meta">${esc([c.role, c.location, c.email].filter(Boolean).join(" · "))}</span>
+          </span>
+          <span class="admin-work__flags">
+            <span class="badge ${c.is_active ? "badge--ok" : "badge--draft"}">${c.is_active ? "Activo" : "Oculto"}</span>
+            ${c.is_founder ? `<span class="badge badge--accent">Fundador</span>` : ""}
+          </span>
+          <span></span>
+        </summary>
+        <div class="admin-work__body">
+          <form class="admin-form" data-creator-form="${esc(c.id)}">
+            <label class="field"><span>Nombre</span><input type="text" name="name" value="${esc(c.name)}" required></label>
+            <label class="field"><span>Alias</span><input type="text" name="alias" value="${esc(c.alias)}"></label>
+            <label class="field"><span>Rol / disciplina</span><input type="text" name="role" value="${esc(c.role)}"></label>
+            <label class="field"><span>Ubicación</span><input type="text" name="location" value="${esc(c.location)}"></label>
+            <label class="field"><span>Email</span><input type="email" name="email" value="${esc(c.email)}"></label>
+            <label class="field"><span>Instagram (sin @)</span><input type="text" name="instagram" value="${esc(c.instagram)}"></label>
+            <label class="field"><span>Behance (usuario)</span><input type="text" name="behance" value="${esc(c.behance)}"></label>
+            <label class="field"><span>Sitio web</span><input type="url" name="website" value="${esc(c.website)}"></label>
+            <label class="field field--wide"><span>Biografía</span><textarea class="textarea" name="bio" rows="2">${esc(c.bio)}</textarea></label>
+            <div class="admin-work__foot field--wide">
+              <label class="check"><input type="checkbox" name="is_active" ${c.is_active ? "checked" : ""}> Visible en Comunidad</label>
+              <div class="admin-actions">
+                <button class="btn btn--solid btn--small" type="submit">Guardar creador</button>
+                ${!c.is_founder ? `<button class="btn btn--small btn--danger" type="button" data-creator-delete="${esc(c.id)}">Eliminar</button>` : ""}
+              </div>
+            </div>
+          </form>
+        </div>
+      </details>`
       )
-    ) {
-      return;
-    }
-
-    const works = window.GCManifest.demoWorks().map((work, index) => ({
-      ...work,
-      sortOrder: index,
-      sourceId: "demo",
-      sourceName: "Demostración",
-      sourceType: "demo"
-    }));
-
-    state.manifest = {
-      ...window.GCManifest.empty(),
-      works,
-      sources: [
-        {
-          id: "demo",
-          type: "demo",
-          title: "Obras de demostración",
-          url: "",
-          input: "",
-          addedAt: new Date().toISOString()
-        }
-      ]
-    };
-
-    state.origin = "draft";
-    state.scan = [];
-    state.openId = null;
-    persistNow();
-    renderScan();
-    renderWorks();
-    renderSources();
-    toast("32 obras de demostración cargadas.", "ok");
+      .join("");
   }
 
-  function clearDraft() {
-    if (
-      !window.confirm(
-        "Se vaciará el borrador de este navegador. El galeria.json ya publicado no se modifica. ¿Continuar?"
-      )
-    ) {
+  function renderAudit() {
+    const host = $("#audit-list");
+    if (!host) return;
+    if (!state.auditLogs.length) {
+      host.innerHTML = `<p class="mono">Sin registros aún.</p>`;
       return;
     }
-
-    window.GCManifest.clearDraft();
-    state.manifest = window.GCManifest.empty();
-    state.scan = [];
-    state.filter = "";
-    state.openId = null;
-    state.origin = "empty";
-    state.dirty = false;
-
-    if (els.workSearch) els.workSearch.value = "";
-
-    renderScan();
-    renderWorks();
-    renderSources();
-    updateMeta();
-    updateStats();
-    toast("Borrador vaciado. El sitio conserva su último archivo publicado.", "ok");
+    host.innerHTML = `
+      <table class="audit-table">
+        <thead>
+          <tr><th>Fecha</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr>
+        </thead>
+        <tbody>
+          ${state.auditLogs
+            .map(
+              (row) => `
+            <tr>
+              <td class="mono">${fmtDate(row.created_at)}</td>
+              <td><span class="badge">${esc(row.action)}</span></td>
+              <td class="mono">${esc(row.entity)}</td>
+              <td>${esc(row.detail)}</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>`;
   }
 
-  /* ------------------------------------------------------------
-     EVENTOS
-     ------------------------------------------------------------ */
   function bindEvents() {
-    els.scanSources?.addEventListener("click", scanSources);
-    els.importAll?.addEventListener("click", importAllScanned);
-
-    els.clearInput?.addEventListener("click", () => {
-      if (els.sourceInput) els.sourceInput.value = "";
-      state.scan = [];
-      renderScan();
-      els.sourceInput?.focus();
+    // Login form
+    $("#login-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pwInput = $("#login-password");
+      const errBox = $("#login-error");
+      const btn = $("#login-submit");
+      if (!pwInput?.value) return;
+      if (errBox) errBox.hidden = true;
+      if (btn) btn.disabled = true;
+      try {
+        await window.MooralAPI.adminLogin(pwInput.value);
+        pwInput.value = "";
+        setAuthView(true);
+        await refreshDashboard();
+        toast("Bienvenido al panel de Mooral.", "ok");
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message || "Clave incorrecta.";
+          errBox.hidden = false;
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
 
-    els.scanResults?.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-scan-import]");
-      if (!button) return;
-      importScanAt(Number(button.dataset.scanImport));
+    $("#admin-logout")?.addEventListener("click", () => {
+      window.MooralAPI.clearAdminSession();
+      setAuthView(false);
+      toast("Sesión cerrada.", "info");
     });
 
-    els.sourcesList?.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-source-remove]");
-      if (!button) return;
+    $("#admin-refresh")?.addEventListener("click", () => refreshDashboard());
 
-      const id = button.dataset.sourceRemove;
-      state.manifest.sources = state.manifest.sources.filter((source) => source.id !== id);
-      persistNow();
-      renderSources();
-      updateStats();
-      toast("Fuente quitada de la lista. Las obras importadas se conservan.", "ok");
+    // Submission status filter
+    $("#sub-filter")?.addEventListener("change", (e) => {
+      state.subFilter = e.target.value;
+      renderSubmissions();
     });
 
-    els.worksList?.addEventListener("input", handleField);
-    els.worksList?.addEventListener("change", handleField);
-    els.worksList?.addEventListener("click", handleWorkClick);
-
-    let filterTimer = null;
-    els.workSearch?.addEventListener("input", () => {
-      clearTimeout(filterTimer);
-      filterTimer = setTimeout(() => {
-        state.filter = els.workSearch.value;
-        renderWorks();
-      }, 140);
+    // Submission approve / reject
+    $("#submissions-list")?.addEventListener("click", async (e) => {
+      const approveBtn = e.target.closest("[data-sub-approve]");
+      const rejectBtn = e.target.closest("[data-sub-reject]");
+      if (approveBtn) {
+        const id = approveBtn.dataset.subApprove;
+        const note = $(`[data-note-for="${CSS.escape(id)}"]`)?.value.trim() || "";
+        approveBtn.disabled = true;
+        try {
+          await window.MooralAPI.approveSubmission(id, note);
+          toast("Entrega aprobada y publicada en vivo.", "ok");
+          await refreshDashboard(true);
+        } catch (err) {
+          toast(err.message, "error");
+          approveBtn.disabled = false;
+        }
+      }
+      if (rejectBtn) {
+        const id = rejectBtn.dataset.subReject;
+        const note = $(`[data-note-for="${CSS.escape(id)}"]`)?.value.trim() || "";
+        if (!window.confirm("¿Rechazar este envío?")) return;
+        rejectBtn.disabled = true;
+        try {
+          await window.MooralAPI.rejectSubmission(id, note);
+          toast("Envío marcado como rechazado.", "info");
+          await refreshDashboard(true);
+        } catch (err) {
+          toast(err.message, "error");
+          rejectBtn.disabled = false;
+        }
+      }
     });
 
-    els.addManual?.addEventListener("click", addManualWork);
-
-    els.publishDownload?.addEventListener("click", downloadManifest);
-    els.publishCopy?.addEventListener("click", copyManifest);
-
-    els.importJson?.addEventListener("click", () => els.importFile?.click());
-    els.importFile?.addEventListener("change", () => {
-      const file = els.importFile.files?.[0];
-      importManifestFile(file);
-      els.importFile.value = "";
+    // Create invite
+    $("#invite-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const btn = form.querySelector("button[type=submit]");
+      if (btn) btn.disabled = true;
+      try {
+        const res = await window.MooralAPI.createInvite({
+          label: form.label.value.trim(),
+          maxItems: Number(form.maxItems.value) || 6,
+          expiresDays: Number(form.expiresDays.value) || 0
+        });
+        const url = inviteUrlFor(res.invite.token);
+        const box = $("#new-invite-box");
+        const input = $("#new-invite-url");
+        if (input) input.value = url;
+        if (box) box.hidden = false;
+        form.label.value = "";
+        toast("Invitación creada en Supabase.", "ok");
+        await refreshDashboard(true);
+      } catch (err) {
+        toast(err.message, "error");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
 
-    els.loadDemo?.addEventListener("click", loadDemo);
-    els.clearDraft?.addEventListener("click", clearDraft);
-
-    // Guarda cualquier cambio pendiente antes de cerrar la pestaña.
-    // saveDraft es síncrono, así que no hace falta bloquear el cierre.
-    window.addEventListener("beforeunload", () => {
-      if (state.saveTimer) persistNow();
+    $("#copy-new-invite")?.addEventListener("click", () => {
+      const val = $("#new-invite-url")?.value;
+      if (val) copyText(val, "Enlace de invitación copiado.");
     });
-  }
 
-  /* ------------------------------------------------------------
-     ARRANQUE
-     ------------------------------------------------------------ */
-  function cacheElements() {
-    els.adminUpdated = $("#admin-updated");
-    els.statTotal = $("#stat-total");
-    els.statPublished = $("#stat-published");
-    els.statDrafts = $("#stat-drafts");
-    els.statSources = $("#stat-sources");
-    els.worksBadge = $("#works-badge");
-    els.sourceCount = $("#source-count");
-    els.apiStatus = $("#api-status");
-    els.apiDetail = $("#api-detail");
-    els.driveGuide = $("#drive-guide");
+    // Invites list actions
+    $("#invites-list")?.addEventListener("click", async (e) => {
+      const copyBtn = e.target.closest("[data-copy-invite]");
+      const revBtn = e.target.closest("[data-revoke-invite]");
+      if (copyBtn) copyText(copyBtn.dataset.copyInvite, "Enlace de invitación copiado.");
+      if (revBtn) {
+        if (!window.confirm("¿Revocar esta invitación? Dejará de funcionar inmediatamente.")) return;
+        try {
+          await window.MooralAPI.revokeInvite(revBtn.dataset.revokeInvite);
+          toast("Invitación revocada.", "info");
+          await refreshDashboard(true);
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      }
+    });
 
-    els.sourceInput = $("#source-input");
-    els.scanSources = $("#scan-sources");
-    els.importAll = $("#import-all");
-    els.clearInput = $("#clear-input");
-    els.scanResults = $("#scan-results");
-    els.sourcesLabel = $("#sources-label");
-    els.sourcesList = $("#sources-list");
+    // Direct upload + create work
+    $("#new-work-file")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const status = $("#new-work-upload-status");
+      if (status) status.textContent = "Subiendo imagen a Supabase Storage…";
+      try {
+        const up = await window.MooralAPI.adminUpload(file);
+        const form = $("#new-work-form");
+        if (form) {
+          form.image_url.value = up.publicUrl;
+          form.dataset.storagePath = up.path;
+          form.dataset.width = String(up.width);
+          form.dataset.height = String(up.height);
+        }
+        if (status) status.textContent = `Lista (${up.width}×${up.height}px)`;
+        toast("Imagen subida a Storage.", "ok");
+      } catch (err) {
+        if (status) status.textContent = err.message;
+        toast(err.message, "error");
+      }
+    });
 
-    els.workSearch = $("#work-search");
-    els.addManual = $("#add-manual");
-    els.worksList = $("#works-list");
-    els.worksEmpty = $("#works-empty");
+    $("#new-work-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const creatorId = form.creator_id.value || null;
+      const creator = state.creators.find((c) => c.id === creatorId);
+      try {
+        await window.MooralAPI.saveWork({
+          title: form.title.value.trim(),
+          creator_id: creatorId,
+          creator_name: creator?.name || "Lott Campuzano",
+          category: form.category.value,
+          date_label: form.date_label.value.trim(),
+          technique: form.technique.value.trim(),
+          dimensions: form.dimensions.value.trim(),
+          image_url: form.image_url.value.trim(),
+          storage_path: form.dataset.storagePath || "",
+          width: Number(form.dataset.width) || 0,
+          height: Number(form.dataset.height) || 0,
+          description: form.description.value.trim(),
+          is_published: true,
+          sort_order: 0
+        });
+        form.reset();
+        delete form.dataset.storagePath;
+        if ($("#new-work-upload-status")) $("#new-work-upload-status").textContent = "";
+        toast("Obra publicada en Supabase.", "ok");
+        await refreshDashboard(true);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
 
-    els.publishStatus = $("#publish-status");
-    els.publishDownload = $("#publish-download");
-    els.publishCopy = $("#publish-copy");
-    els.importJson = $("#import-json");
-    els.importFile = $("#import-file");
-    els.loadDemo = $("#load-demo");
-    els.clearDraft = $("#clear-draft");
+    // Search works
+    $("#work-search")?.addEventListener("input", (e) => {
+      state.workFilter = e.target.value;
+      renderWorks();
+    });
 
-    els.toasts = $("#toasts");
+    // Edit/delete/reorder works
+    $("#works-list")?.addEventListener("submit", async (e) => {
+      const form = e.target.closest("[data-work-form]");
+      if (!form) return;
+      e.preventDefault();
+      const id = form.dataset.workForm;
+      const existing = state.works.find((w) => w.id === id);
+      const creatorId = form.creator_id.value || null;
+      const creator = state.creators.find((c) => c.id === creatorId);
+      try {
+        await window.MooralAPI.saveWork({
+          id,
+          title: form.title.value.trim(),
+          creator_id: creatorId,
+          creator_name: creator?.name || existing?.creator_name || "Lott Campuzano",
+          date_label: form.date_label.value.trim(),
+          category: form.category.value,
+          technique: form.technique.value.trim(),
+          dimensions: form.dimensions.value.trim(),
+          image_url: form.image_url.value.trim(),
+          description: form.description.value.trim(),
+          is_published: form.is_published.checked,
+          featured: form.featured.checked,
+          sort_order: existing?.sort_order ?? 0,
+          width: existing?.width ?? 0,
+          height: existing?.height ?? 0
+        });
+        state.openWorkId = id;
+        toast("Obra actualizada.", "ok");
+        await refreshDashboard(true);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+
+    $("#works-list")?.addEventListener("click", async (e) => {
+      const delBtn = e.target.closest("[data-work-delete]");
+      const moveBtn = e.target.closest("[data-work-move]");
+      if (delBtn) {
+        if (!window.confirm("¿Eliminar esta obra permanentemente de Supabase?")) return;
+        try {
+          await window.MooralAPI.deleteWork(delBtn.dataset.workDelete);
+          toast("Obra eliminada.", "info");
+          await refreshDashboard(true);
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      }
+      if (moveBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = moveBtn.dataset.id;
+        const dir = moveBtn.dataset.workMove === "up" ? -1 : 1;
+        const idx = state.works.findIndex((w) => w.id === id);
+        const target = idx + dir;
+        if (idx < 0 || target < 0 || target >= state.works.length) return;
+        const ordered = [...state.works];
+        [ordered[idx], ordered[target]] = [ordered[target], ordered[idx]];
+        try {
+          await window.MooralAPI.reorderWorks(
+            ordered.map((w, pos) => ({ id: w.id, sort_order: pos }))
+          );
+          await refreshDashboard(true);
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      }
+    });
+
+    // Creators CRUD
+    $("#new-creator-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      try {
+        await window.MooralAPI.saveCreator({
+          name: form.name.value.trim(),
+          alias: form.alias.value.trim(),
+          role: form.role.value.trim() || "Artista invitado",
+          location: form.location.value.trim(),
+          email: form.email.value.trim(),
+          instagram: form.instagram.value.trim().replace(/^@/, ""),
+          website: form.website.value.trim(),
+          bio: form.bio.value.trim(),
+          is_active: true
+        });
+        form.reset();
+        toast("Creador añadido.", "ok");
+        await refreshDashboard(true);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+
+    $("#creators-list")?.addEventListener("submit", async (e) => {
+      const form = e.target.closest("[data-creator-form]");
+      if (!form) return;
+      e.preventDefault();
+      try {
+        await window.MooralAPI.saveCreator({
+          id: form.dataset.creatorForm,
+          name: form.name.value.trim(),
+          alias: form.alias.value.trim(),
+          role: form.role.value.trim(),
+          location: form.location.value.trim(),
+          email: form.email.value.trim(),
+          instagram: form.instagram.value.trim().replace(/^@/, ""),
+          behance: form.behance.value.trim(),
+          website: form.website.value.trim(),
+          bio: form.bio.value.trim(),
+          is_active: form.is_active.checked
+        });
+        toast("Creador actualizado.", "ok");
+        await refreshDashboard(true);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+
+    $("#creators-list")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-creator-delete]");
+      if (!btn) return;
+      if (!window.confirm("¿Eliminar este creador? Sus obras quedarán sin asignar.")) return;
+      try {
+        await window.MooralAPI.deleteCreator(btn.dataset.creatorDelete);
+        toast("Creador eliminado.", "info");
+        await refreshDashboard(true);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+
+    // Change admin password
+    $("#password-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const cur = form.currentPassword.value;
+      const next = form.newPassword.value;
+      const conf = form.confirmPassword.value;
+      if (next !== conf) {
+        toast("Las claves nuevas no coinciden.", "error");
+        return;
+      }
+      try {
+        await window.MooralAPI.adminChangePassword(cur, next);
+        form.reset();
+        toast("Clave de administrador actualizada correctamente.", "ok");
+        await refreshDashboard(true);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
   }
 
   async function init() {
-    // Fuera de local no se arranca nada: admin.css muestra el aviso.
-    if (document.documentElement.classList.contains("is-remote")) return;
-
-    cacheElements();
     bindEvents();
-    renderApiStatus();
-
-    let draft = null;
+    const token = window.MooralAPI?.getAdminToken?.();
+    if (!token) {
+      setAuthView(false);
+      return;
+    }
     try {
-      draft = window.GCManifest.loadDraft();
-    } catch (error) {
-      draft = null;
-    }
-
-    if (draft) {
-      state.manifest = draft;
-      state.origin = "draft";
-    } else {
-      let published = null;
-      try {
-        published = await window.GCManifest.loadPublished(MANIFEST_PATH);
-      } catch (error) {
-        published = null;
-      }
-
-      if (published) {
-        state.manifest = published;
-        state.origin = "published";
-      } else {
-        state.manifest = window.GCManifest.empty();
-        state.origin = "empty";
-      }
-    }
-
-    updateMeta();
-    updateStats();
-    renderWorks();
-    renderSources();
-    renderScan();
-
-    if (!state.manifest.works.length && state.origin === "empty") {
-      toast("Panel listo. Importa una carpeta o carga la demostración para empezar.", "info");
+      await window.MooralAPI.adminSession();
+      setAuthView(true);
+      await refreshDashboard();
+    } catch {
+      setAuthView(false);
     }
   }
 

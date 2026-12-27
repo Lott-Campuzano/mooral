@@ -886,35 +886,153 @@
 }
 
 /* ------------------------------------------------------------
-   AVISO FUERA DE LOCAL
-   admin.html se publica con el repositorio, pero el editor solo
-   debe usarse en la computadora del autor. Si el host no es
-   local, el script del <head> marca <html class="is-remote">,
-   se oculta toda la interfaz y queda este aviso.
+   MOORAL · LOGIN GATE, ENVÍOS COMUNITARIOS, INVITACIONES Y AUDIT
    ------------------------------------------------------------ */
-.remote-note {
-  display: none;
-}
-
-html.is-remote body > :not(.remote-note) {
-  display: none !important;
-}
-
-html.is-remote .remote-note {
+.admin-gate {
   display: grid;
-  justify-items: start;
-  align-content: center;
-  gap: 1rem;
-  min-height: 100svh;
-  padding: var(--gutter);
-  background: var(--paper);
-  color: var(--ink);
+  place-items: center;
+  min-height: calc(100svh - var(--header-h) - 6rem);
+  padding: clamp(2rem, 5vw, 4rem) var(--gutter);
 }
 
-.remote-note__title {
-  max-width: 22ch;
+.admin-gate__card {
+  width: min(32rem, 100%);
+  border: 1px solid var(--line-strong);
+  background: var(--paper-2);
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  display: grid;
+  gap: 1.25rem;
+}
+
+.admin-gate__title {
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 6vw, 4.5rem);
-  line-height: 0.95;
+  font-size: clamp(2.2rem, 4.5vw, 3.4rem);
+  line-height: 0.92;
   letter-spacing: -0.04em;
 }
+
+.admin-gate__title em {
+  color: var(--dyn-deep);
+}
+
+.admin-note--error {
+  border-left-color: #b03a34;
+  background: rgba(176, 58, 52, 0.09);
+  color: #7a211d;
+}
+
+.sub-card {
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  padding: clamp(1rem, 2vw, 1.5rem);
+  display: grid;
+  gap: 1rem;
+}
+
+.sub-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.sub-card__title {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  letter-spacing: -0.03em;
+}
+
+.sub-card__bio {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+
+.sub-works-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.85rem;
+}
+
+.sub-work-item {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  display: grid;
+  align-content: start;
+}
+
+.sub-work-item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-bottom: 1px solid var(--line);
+}
+
+.sub-work-item figcaption {
+  padding: 0.65rem;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.sub-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.sub-note-input {
+  flex: 1 1 14rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  font-size: 0.875rem;
+}
+
+.inv-work-grid {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.inv-work-preview {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: var(--paper-3);
+}
+
+.audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.audit-table th,
+.audit-table td {
+  text-align: left;
+  padding: 0.6rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.audit-table th {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .inv-work-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

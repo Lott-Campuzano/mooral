@@ -1,12 +1,10 @@
 /* ============================================================
-   ARCHIVO · obra.html
+   MOORAL · archivo comunitario (obra.html)
    ------------------------------------------------------------
-   Página de colecciones y obra individual. Permite:
-   - Filtrar por técnica (categoría).
-   - Buscar por título, técnica, año o descripción.
-   - Ordenar por curaduría, fecha o título.
-   - Abrir una obra con enlace profundo: obra.html?obra=ID
-   - Entrar ya filtrado: obra.html?serie=dibujo
+   - Filtra por disciplina (categoría) y por creador (?autor=slug).
+   - Busca por título, artista, técnica, año o descripción.
+   - Ordena por curaduría, fecha o título.
+   - Soporta enlaces profundos: obra.html?obra=SLUG
    ============================================================ */
 (function () {
   "use strict";
@@ -16,6 +14,7 @@
   const els = {
     grid: $("#archive-grid"),
     filters: $("#archive-filters"),
+    creatorSelect: $("#archive-creator"),
     status: $("#archive-status"),
     count: $("#works-count"),
     years: $("#works-years"),
@@ -31,15 +30,14 @@
 
   const state = {
     works: [],
+    creators: [],
     filtered: [],
     category: "all",
+    creator: "all",
     query: "",
     sort: "curated"
   };
 
-  /* ------------------------------------------------------------
-     UTILIDADES
-     ------------------------------------------------------------ */
   function normalize(value) {
     return String(value || "")
       .normalize("NFD")
@@ -56,7 +54,6 @@
 
   function sortWorks(works) {
     const list = [...works];
-
     if (state.sort === "recent") {
       list.sort((a, b) => dateKey(b) - dateKey(a) || (a.sortOrder || 0) - (b.sortOrder || 0));
     } else if (state.sort === "oldest") {
@@ -66,10 +63,8 @@
         String(a.title || "").localeCompare(String(b.title || ""), "es", { sensitivity: "base" })
       );
     } else {
-      // Curaduría: respeta el orden publicado desde el panel.
       list.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
     }
-
     return list;
   }
 
@@ -77,12 +72,21 @@
     return window.GCGallery.categoryLabel(key);
   }
 
-  /* ------------------------------------------------------------
-     FILTROS
-     ------------------------------------------------------------ */
+  function renderCreatorSelect() {
+    if (!els.creatorSelect) return;
+    const esc = window.GCGallery.esc;
+    const opts = [
+      `<option value="all">Todos los creadores (${state.creators.length})</option>`,
+      ...state.creators.map(
+        (c) => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`
+      )
+    ];
+    els.creatorSelect.innerHTML = opts.join("");
+    els.creatorSelect.value = state.creator;
+  }
+
   function renderFilters() {
     if (!els.filters) return;
-
     const counts = state.works.reduce((acc, work) => {
       const key = work.category || "otro";
       acc[key] = (acc[key] || 0) + 1;
@@ -123,24 +127,26 @@
     syncUrl();
   }
 
-  /* ------------------------------------------------------------
-     APLICAR FILTROS Y PINTAR
-     ------------------------------------------------------------ */
   function apply() {
     const query = normalize(state.query);
-
     const list = state.works.filter((work) => {
       if (state.category !== "all" && work.category !== state.category) return false;
+      if (state.creator !== "all" && work.creatorSlug !== state.creator) return false;
       if (!query) return true;
-
       const haystack = normalize(
-        [work.title, work.technique, work.date, work.description, categoryLabel(work.category)].join(" ")
+        [
+          work.title,
+          work.creatorName,
+          work.technique,
+          work.date,
+          work.description,
+          categoryLabel(work.category)
+        ].join(" ")
       );
       return haystack.includes(query);
     });
 
     state.filtered = sortWorks(list);
-
     window.GCGallery.renderGrid(els.grid, state.filtered, {
       observe: state.filtered.length > 0,
       palette: false,
@@ -154,31 +160,28 @@
 
   function updateStatus() {
     if (els.count) els.count.textContent = String(state.works.length);
-
     if (!els.status) return;
 
     const parts = [];
     if (state.category !== "all") parts.push(categoryLabel(state.category));
+    if (state.creator !== "all") {
+      const cr = state.creators.find((c) => c.slug === state.creator);
+      if (cr) parts.push(cr.name);
+    }
     if (state.query.trim()) parts.push(`«${state.query.trim()}»`);
 
     const total = state.filtered.length;
     parts.push(`${total} ${total === 1 ? "obra" : "obras"}`);
 
     if (state.sort !== "curated") {
-      const labels = {
-        recent: "más recientes",
-        oldest: "más antiguas",
-        title: "título A–Z"
-      };
+      const labels = { recent: "más recientes", oldest: "más antiguas", title: "título A–Z" };
       parts.push(labels[state.sort]);
     }
-
     els.status.textContent = parts.join(" · ");
   }
 
   function renderState() {
     if (!els.state) return;
-
     const empty = state.filtered.length === 0;
     els.state.hidden = !empty;
     if (els.grid) els.grid.hidden = empty;
@@ -187,24 +190,17 @@
     els.state.innerHTML = `
       <p class="mono">Sin coincidencias</p>
       <p class="state__title">No hay obra con esos filtros.</p>
-      <p class="state__text">Prueba con otra técnica, borra la búsqueda o vuelve a toda la colección.</p>
+      <p class="state__text">Prueba con otra disciplina, cambia de creador o borra la búsqueda.</p>
       <div class="state__actions">
         <button class="btn btn--solid" type="button" id="archive-empty-reset">
           Ver toda la obra <iconify-icon icon="ph:arrow-counter-clockwise"></iconify-icon>
         </button>
       </div>`;
-
     $("#archive-empty-reset")?.addEventListener("click", resetFilters);
   }
 
-  /* ------------------------------------------------------------
-     COLECCIONES
-     Agrupadas por técnica. Al pulsar una fila se filtra el
-     archivo y se baja hasta la retícula.
-     ------------------------------------------------------------ */
   function renderCollections() {
     if (!els.collections) return;
-
     const groups = new Map();
     state.works.forEach((work) => {
       const key = work.category || "otro";
@@ -246,19 +242,14 @@
     });
   }
 
-  /* ------------------------------------------------------------
-     ESTADO VACÍO GLOBAL (manifiesto sin obras)
-     ------------------------------------------------------------ */
   function showEmptyGallery() {
     if (els.grid) els.grid.innerHTML = "";
     if (els.state) {
       els.state.hidden = false;
       els.state.innerHTML = `
         <p class="mono">Archivo vacío</p>
-        <p class="state__title">La obra se está colgando.</p>
-        <p class="state__text">
-          Todavía no hay piezas publicadas. Vuelve pronto.
-        </p>
+        <p class="state__title">La obra comunitaria se está colgando.</p>
+        <p class="state__text">Todavía no hay piezas publicadas. Vuelve pronto.</p>
         <div class="state__actions">
           <a class="btn" href="index.html">Volver a la portada</a>
         </div>`;
@@ -268,16 +259,13 @@
     if (els.count) els.count.textContent = "0";
   }
 
-  /* ------------------------------------------------------------
-     URL
-     Mantiene los filtros en la barra de direcciones para poder
-     compartir una selección. No toca ?obra= (lo maneja el visor).
-     ------------------------------------------------------------ */
   function syncUrl() {
     const url = new URL(window.location.href);
-
     if (state.category === "all") url.searchParams.delete("serie");
     else url.searchParams.set("serie", state.category);
+
+    if (state.creator === "all") url.searchParams.delete("autor");
+    else url.searchParams.set("autor", state.creator);
 
     const query = state.query.trim();
     if (query) url.searchParams.set("q", query);
@@ -291,22 +279,27 @@
 
   function resetFilters() {
     state.category = "all";
+    state.creator = "all";
     state.query = "";
     state.sort = "curated";
     if (els.search) els.search.value = "";
     if (els.sort) els.sort.value = "curated";
+    if (els.creatorSelect) els.creatorSelect.value = "all";
     apply();
     syncUrl();
   }
 
-  /* ------------------------------------------------------------
-     EVENTOS
-     ------------------------------------------------------------ */
   function bindEvents() {
     els.filters?.addEventListener("click", (event) => {
       const button = event.target.closest("[data-filter]");
       if (!button) return;
       setCategory(button.dataset.filter);
+    });
+
+    els.creatorSelect?.addEventListener("change", () => {
+      state.creator = els.creatorSelect.value || "all";
+      apply();
+      syncUrl();
     });
 
     let searchTimer = null;
@@ -328,30 +321,31 @@
     els.reset?.addEventListener("click", resetFilters);
   }
 
-  /* ------------------------------------------------------------
-     ARRANQUE
-     ------------------------------------------------------------ */
   async function init() {
     try {
-      const { works } = await window.GCGallery.load();
+      const { works, creators } = await window.GCGallery.load();
       state.works = works;
+      state.creators = creators;
 
       if (!works.length) {
         showEmptyGallery();
         return;
       }
 
-      // Filtros iniciales desde la URL.
       const serie = params.get("serie") || "all";
       const known = new Set(works.map((work) => work.category));
       state.category = serie === "all" || known.has(serie) ? serie : "all";
+
+      const autor = params.get("autor") || "all";
+      const knownCreators = new Set(creators.map((c) => c.slug));
+      state.creator = autor === "all" || knownCreators.has(autor) ? autor : "all";
+
       state.query = params.get("q") || "";
       state.sort = VALID_SORTS.includes(params.get("orden")) ? params.get("orden") : "curated";
 
       if (els.search) els.search.value = state.query;
       if (els.sort) els.sort.value = state.sort;
 
-      // Rango de años visible en la cabecera.
       if (els.years) {
         const years = works
           .map((work) => String(work.date || "").slice(0, 4))
@@ -360,19 +354,19 @@
         if (years.length) els.years.textContent = `${years[0]} — ${years[years.length - 1]}`;
       }
 
+      renderCreatorSelect();
       renderFilters();
       renderCollections();
       bindEvents();
       apply();
 
-      // Enlace profundo a una obra concreta.
       const obraId = params.get("obra");
       if (obraId) {
-        const work = works.find((item) => item.id === obraId);
+        const work = works.find((item) => item.id === obraId || item.slug === obraId);
         if (work) window.GCGallery.open(work.id, state.works);
       }
     } catch (error) {
-      console.error("Galería Campuzano · archivo:", error);
+      console.error("Mooral · archivo:", error);
       if (els.state) {
         els.state.hidden = false;
         els.state.innerHTML = `
