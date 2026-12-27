@@ -175,27 +175,6 @@ button:disabled {
   outline-offset: 3px;
 }
 
-/* Enlaces de salto para lectores de pantalla y teclado */
-.skip-link {
-  position: fixed;
-  top: 0.75rem;
-  left: 0.75rem;
-  z-index: 300;
-  padding: 0.7rem 1rem;
-  background: var(--ink);
-  color: var(--paper);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  transform: translateY(-160%);
-  transition: transform 0.2s var(--ease);
-}
-
-.skip-link:focus {
-  transform: translateY(0);
-}
-
 /* Texto solo para lectores de pantalla */
 .visually-hidden {
   position: absolute !important;
