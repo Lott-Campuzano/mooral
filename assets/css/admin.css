@@ -36,18 +36,6 @@
   --muted: rgba(242, 242, 242, 0.62);
 }
 
-/* Halo coral de la identidad, como en las bandas públicas. */
-.admin-hero::after {
-  content: "";
-  position: absolute;
-  top: -45%;
-  right: -10%;
-  width: 65vw;
-  height: 65vw;
-  background: radial-gradient(circle, rgba(226, 84, 47, 0.3) 0%, transparent 62%);
-  pointer-events: none;
-}
-
 .admin-hero > * {
   position: relative;
   z-index: 1;

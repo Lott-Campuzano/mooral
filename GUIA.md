@@ -349,8 +349,8 @@ Se usan con Iconify y el set Phosphor:
 
 ## 11. Publicar los cambios
 
-El repositorio es `Lott-Campuzano/galeria-campuzano` y se publica con GitHub
-Pages desde la rama `main`.
+El repositorio es `Lott-Campuzano/mooral` (`galeria-campuzano`) y se despliega en
+**Vercel** con backend en **Supabase** desde la rama `main`.
 
 ```bash
 git status
@@ -359,9 +359,9 @@ git commit -m "Describe el cambio"
 git push origin main
 ```
 
-A los pocos minutos se actualiza el sitio. Si cambiaste CSS o JavaScript y no
-ves el cambio, fuerza la recarga (`Cmd + Shift + R`): el navegador guarda
-versiones viejas.
+Vercel publica automáticamente los archivos estáticos y las funciones serverless
+en `/api/*`. Si cambiaste CSS o JavaScript y no ves el cambio, fuerza la recarga
+(`Cmd + Shift + R`).
 
 ### Antes de subir
 

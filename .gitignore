@@ -3,10 +3,13 @@
 Thumbs.db
 desktop.ini
 
-# Registros y entornos locales
+# Registros, Vercel y entornos locales
 *.log
+.vercel
 .env
+.env.local
 .env.*
+!.env.example
 
 # Dependencias (el proyecto no las usa, pero evitamos ruido)
 node_modules/

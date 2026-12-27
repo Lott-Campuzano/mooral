@@ -6,7 +6,7 @@
 
    Orden de lectura:
    1. Cabecera y navegación
-   2. Fondo ambiental y barra de color
+   2. Filete arquitectónico y barra de color
    3. Portada (solo nombre + obras al azar)
    4. Tarjetas de obra y mosaico
    5. Bandas de página (Obra y Autor)
@@ -160,38 +160,21 @@
 }
 
 /* ------------------------------------------------------------
-   2. FONDO AMBIENTAL Y BARRA DE COLOR
-   Dos halos que siguen el color de la obra visible. No usan
-   border-radius: son degradados radiales, no círculos CSS.
+   2. FILETE ARQUITECTÓNICO Y BARRA DE COLOR
+   Filete superior de 2px teñido con el color dominante de la
+   obra visible, en lugar de halos difuminados de fondo.
    ------------------------------------------------------------ */
-.ambient {
+body::before {
+  content: "";
   position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 110;
+  background: var(--dyn);
   pointer-events: none;
-}
-
-.ambient__glow {
-  position: absolute;
-  display: block;
-  width: 64vw;
-  height: 64vw;
-  background: radial-gradient(circle, var(--dyn) 0%, transparent 68%);
-  filter: blur(50px);
-  opacity: 0.18;
-  transition: background 1.1s var(--ease), opacity 1.1s var(--ease);
-}
-
-.ambient__glow--a {
-  top: -24vw;
-  right: -18vw;
-}
-
-.ambient__glow--b {
-  bottom: -10vw;
-  left: -22vw;
-  opacity: 0.1;
+  transition: background-color 0.8s var(--ease);
 }
 
 /* Barra discreta "ahora en pantalla", como un reproductor.
@@ -282,13 +265,9 @@
   display: block;
   padding-left: clamp(1rem, 12vw, 12rem);
   font-style: italic;
-  /* Degradado dinámico tomado de la obra visible. */
+  /* Tinta dinámica sólida tomada de la obra visible. */
   color: var(--dyn-deep);
-  background: linear-gradient(100deg, var(--dyn-deep) 0%, var(--dyn) 52%, var(--dyn-soft) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  transition: background 1s var(--ease);
+  transition: color 0.8s var(--ease);
 }
 
 .home__rule {
@@ -522,18 +501,6 @@
   --line: var(--line-invert);
   --line-strong: var(--line-invert-strong);
   --muted: rgba(242, 242, 242, 0.62);
-}
-
-/* Halo del color de la obra en la esquina */
-.page-band::after {
-  content: "";
-  position: absolute;
-  top: -40%;
-  right: -12%;
-  width: 70vw;
-  height: 70vw;
-  background: radial-gradient(circle, rgba(var(--dyn-rgb), 0.34) 0%, transparent 62%);
-  pointer-events: none;
 }
 
 .page-band > * {
@@ -854,17 +821,6 @@
   --line: var(--line-invert);
   --line-strong: var(--line-invert-strong);
   --muted: rgba(242, 242, 242, 0.62);
-}
-
-.author__band::after {
-  content: "";
-  position: absolute;
-  top: -30%;
-  right: -8%;
-  width: 65vw;
-  height: 65vw;
-  background: radial-gradient(circle, rgba(var(--dyn-rgb), 0.32) 0%, transparent 62%);
-  pointer-events: none;
 }
 
 .author__band > * {
@@ -1323,6 +1279,28 @@
    claro para superar el contraste mínimo de 4.5:1. */
 .site-footer .mono {
   color: rgba(242, 242, 242, 0.72);
+}
+
+.site-footer__signature {
+  margin: 1.5rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line-invert);
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: rgba(242, 242, 242, 0.58);
+}
+
+.site-footer__signature a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.25s var(--ease);
+}
+
+.site-footer__signature a:hover,
+.site-footer__signature a:focus-visible {
+  color: var(--paper);
 }
 
 /* ------------------------------------------------------------
