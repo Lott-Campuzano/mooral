@@ -6,16 +6,16 @@
    Supabase (`Bakend de sideprojects`).
 
    Nota de seguridad: solo se incluye la Publishable Key pública
-   de Supabase. Todas las escrituras, validaciones de invitación
-   y operaciones del panel pasan por la Edge Function
-   `community-api` con verificación del lado del servidor.
+   de Supabase. Todas las consultas, escrituras, validaciones de
+   invitación y operaciones del panel pasan por la Edge Function
+   aislada `mooral-api` (esquema dedicado `mooral`, rol `app_mooral`).
    ============================================================ */
 
 window.MOORAL_CONFIG = {
   supabase: {
     url: "https://llhtwmbtpuzjuzijufnl.supabase.co",
     publishableKey: "sb_publishable_7VBedrNmI8DrqOO1xTmTVw_TY5KSx20",
-    apiPath: "/functions/v1/community-api",
+    apiPath: "/functions/v1/mooral-api",
     app: "mooral"
   },
 

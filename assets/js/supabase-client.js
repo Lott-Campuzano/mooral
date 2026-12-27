@@ -4,9 +4,9 @@
    Sin dependencias externas ni SDK pesado: usa fetch nativo.
    - En producción sobre Vercel: usa endpoints de mismo origen
      `/api/catalog` (GET cacheado en borde) y `/api/community`
-     (POST proxy hacia la Edge Function `community-api`).
+     (POST proxy hacia la Edge Function aislada `mooral-api`).
    - En vistas estáticas locales sin `vercel dev`: cae de forma
-     transparente a Supabase REST y Edge Function directos.
+     transparente a la Edge Function aislada `mooral-api` directa.
    ============================================================ */
 (function () {
   "use strict";
@@ -14,7 +14,7 @@
   const CFG = (window.MOORAL_CONFIG || window.GC_CONFIG || {}).supabase || {};
   const SUPABASE_URL = String(CFG.url || "").replace(/\/$/, "");
   const PUBLISHABLE_KEY = String(CFG.publishableKey || "");
-  const API_URL = `${SUPABASE_URL}${CFG.apiPath || "/functions/v1/community-api"}`;
+  const API_URL = `${SUPABASE_URL}${CFG.apiPath || "/functions/v1/mooral-api"}`;
   const APP = CFG.app || "mooral";
   const TOKEN_KEY = "mooral.admin.session.v1";
 
@@ -82,11 +82,12 @@
     };
   }
 
-  async function restGet(path) {
+  async function directCatalogGet() {
     if (!SUPABASE_URL || !PUBLISHABLE_KEY) {
       throw new Error("Configuración de Supabase incompleta.");
     }
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    const res = await fetch(API_URL, {
+      method: "GET",
       headers: {
         apikey: PUBLISHABLE_KEY,
         authorization: `Bearer ${PUBLISHABLE_KEY}`,
@@ -95,7 +96,7 @@
       cache: "no-store"
     });
     if (!res.ok) {
-      throw new Error(`Supabase REST error (${res.status})`);
+      throw new Error(`Supabase mooral-api error (${res.status})`);
     }
     return res.json();
   }
@@ -113,7 +114,7 @@
             return {
               works: data.works.map(normalizeWorkRow),
               creators: data.creators,
-              source: data.source || "vercel+supabase"
+              source: data.source || "vercel+supabase-isolated"
             };
           }
         }
@@ -125,14 +126,11 @@
       }
     }
 
-    const [worksRows, creatorRows] = await Promise.all([
-      restGet("mooral_works?select=*&is_published=eq.true&order=sort_order.asc,created_at.desc"),
-      restGet("mooral_creators?select=*&is_active=eq.true&order=is_founder.desc,name.asc")
-    ]);
+    const direct = await directCatalogGet();
     return {
-      works: Array.isArray(worksRows) ? worksRows.map(normalizeWorkRow) : [],
-      creators: Array.isArray(creatorRows) ? creatorRows : [],
-      source: "supabase"
+      works: Array.isArray(direct?.works) ? direct.works.map(normalizeWorkRow) : [],
+      creators: Array.isArray(direct?.creators) ? direct.creators : [],
+      source: direct?.source || "supabase-isolated"
     };
   }
 
