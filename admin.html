@@ -1,55 +1,15 @@
 <!DOCTYPE html>
-<!-- ============================================================
-     GALERÍA CAMPUZANO · panel de edición
-     ------------------------------------------------------------
-     Herramienta local para preparar la galería:
-
-     1. Pegar enlaces de carpetas públicas de Google Drive.
-     2. Escanear y elegir qué imágenes importar.
-     3. Editar título, fecha, técnica, medidas y categoría.
-     4. Publicar descargando assets/data/galeria.json.
-
-     Importante: el panel funciona SOLO en el navegador. No hay
-     servidor, base de datos ni inicio de sesión. El borrador vive
-     en localStorage y el archivo publicado es estático.
-
-     Para importar de Drive hace falta una API key restringida en
-     assets/js/config.js. Sin key, el panel y la demo siguen
-     funcionando con las 32 obras locales.
-
-     ORDEN DE LOS SCRIPTS (no cambiar):
-     config.js → seed.js → drive.js → manifest.js → common.js
-     → admin.js
-     ============================================================ -->
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Panel — Galería Campuzano</title>
-  <meta name="description" content="Panel local para importar, editar y publicar la obra de la Galería Campuzano.">
+  <title>Panel de curaduría — Mooral</title>
+  <meta name="description" content="Panel administrativo de Mooral conectado a Supabase: invitaciones, revisión comunitaria, obras y creadores.">
   <meta name="theme-color" content="#1e1e21">
   <meta name="color-scheme" content="light">
   <meta name="robots" content="noindex, nofollow">
 
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
-
-  <!-- Guarda de visibilidad: el panel solo se activa en local.
-       En un dominio público el HTML se sirve, pero la interfaz queda
-       oculta tras un aviso. No es autenticación: es una cortina para
-       que el editor no forme parte del sitio publicado. -->
-  <script>
-    (function () {
-      var host = location.hostname;
-      var local =
-        location.protocol === "file:" ||
-        host === "localhost" ||
-        host === "127.0.0.1" ||
-        host === "::1" ||
-        host === "[::1]";
-      if (!local) document.documentElement.classList.add("is-remote");
-    })();
-  </script>
-
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -60,34 +20,26 @@
 </head>
 
 <body data-page="panel">
-  <!-- Aviso para cuando el panel se abre desde un dominio público.
-       admin.css lo muestra solo si <html> lleva .is-remote. -->
-  <div class="remote-note">
-    <p class="mono">Panel local</p>
-    <p class="remote-note__title">Este panel solo se abre en tu computadora.</p>
-    <a class="btn" href="index.html">Volver a la galería</a>
-  </div>
+  <a class="skip-link" href="#admin-main">Saltar al panel</a>
 
-  <a class="skip-link" href="#admin-main">Saltar al contenido del panel</a>
-
-  <!-- CABECERA PÚBLICA: permite volver al sitio en cualquier momento. -->
   <header class="site-header" data-header>
     <a class="brand" href="index.html">
-      <span class="brand__name">Galería <em>Campuzano</em></span>
+      <span class="brand__name">Moo<em>ral</em></span>
     </a>
 
     <nav class="site-nav" id="site-nav" aria-label="Navegación principal">
       <a href="index.html" data-nav="inicio">Inicio</a>
-      <a href="obra.html" data-nav="obra">Obra</a>
-      <a href="autor.html" data-nav="autor">Autor</a>
+      <a href="obra.html" data-nav="obra">Archivo</a>
+      <a href="autor.html" data-nav="autor">Comunidad</a>
+      <a href="invitacion.html" data-nav="invitacion">Invitación</a>
     </nav>
 
     <div class="header__side">
-      <span class="mono header__meta">Panel local</span>
-      <a class="header__panel mono" href="index.html" title="Ver el sitio público">
-        <iconify-icon icon="ph:globe"></iconify-icon>
-        <span>Ver sitio</span>
-      </a>
+      <span class="mono header__meta">Supabase · Curaduría</span>
+      <button class="header__panel mono" id="admin-logout" type="button" hidden>
+        <iconify-icon icon="ph:sign-out"></iconify-icon>
+        <span>Salir</span>
+      </button>
       <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir menú">
         <iconify-icon icon="ph:list" data-menu-open></iconify-icon>
         <iconify-icon icon="ph:x" data-menu-close hidden></iconify-icon>
@@ -96,188 +48,291 @@
   </header>
 
   <main class="admin" id="admin-main">
-    <!-- ========================================================
-         ENCABEZADO Y CONTADORES
-         Solo datos: el panel no necesita explicaciones largas.
-         ======================================================== -->
-    <section class="admin-hero" aria-labelledby="admin-title">
-      <div class="admin-hero__meta mono">
-        <span>Panel de edición</span>
-        <span id="admin-updated">Borrador sin guardar</span>
-      </div>
-
-      <h1 class="admin-hero__title" id="admin-title">Panel<em>.</em></h1>
-
-      <div class="admin-stats">
-        <div class="admin-stat">
-          <span class="mono">Obras</span>
-          <strong id="stat-total">0</strong>
-          <span class="mono" id="stat-drafts">0 en borrador</span>
-        </div>
-
-        <div class="admin-stat">
-          <span class="mono">Publicadas</span>
-          <strong id="stat-published">0</strong>
-        </div>
-
-        <div class="admin-stat">
-          <span class="mono">Fuentes</span>
-          <strong id="stat-sources">0</strong>
-        </div>
-
-        <div class="admin-stat admin-stat--wide">
-          <span class="mono">Google Drive</span>
-          <div class="admin-stat__key" id="api-status">
-            <span class="badge badge--draft">Comprobando…</span>
-          </div>
-          <span class="mono" id="api-detail">Leyendo assets/js/config.js</span>
-        </div>
+    <!-- Puerta de acceso con clave verificada en Edge Function -->
+    <section class="admin-gate" id="admin-gate">
+      <div class="admin-gate__card">
+        <p class="mono">Mooral · Panel de administración</p>
+        <h1 class="admin-gate__title">Acceso<em>.</em></h1>
+        <p style="font-size:0.9rem;color:var(--muted)">
+          Inicia sesión con tu clave de curador. La verificación ocurre en la Edge Function
+          <code>community-api</code> de Supabase con límite de intentos por IP.
+        </p>
+        <div class="admin-note admin-note--error" id="login-error" hidden></div>
+        <form id="login-form" style="display:grid;gap:0.9rem">
+          <label class="field">
+            <span>Clave de administrador</span>
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="Ingresa tu clave">
+          </label>
+          <button class="btn btn--solid" type="submit" id="login-submit">
+            <iconify-icon icon="ph:lock-key-open"></iconify-icon>
+            Entrar al panel
+          </button>
+        </form>
       </div>
     </section>
 
-    <div class="admin-layout admin-layout--single">
-      <div class="admin-main">
-        <!-- ======================================================
-             1. CARPETAS
-             El único campo que se rellena a mano.
-             ====================================================== -->
-        <section class="panel" id="fuentes" aria-labelledby="sources-title">
-          <div class="panel__head">
-            <h2 class="panel__title" id="sources-title">Carpetas<em>.</em></h2>
-            <span class="badge" id="source-count">0 fuentes</span>
-          </div>
+    <!-- Panel autenticado -->
+    <div id="admin-app" hidden>
+      <section class="admin-hero" aria-labelledby="admin-title">
+        <div class="admin-hero__meta mono">
+          <span>Mooral · Supabase (`Bakend de sideprojects`)</span>
+          <span id="admin-updated">Conectado</span>
+        </div>
 
-          <div class="panel__body">
-            <div class="admin-note" id="drive-guide" hidden>
-              <strong>Falta la API key.</strong> Pégala en
-              <code>drive.apiKey</code> dentro de
-              <code>assets/js/config.js</code>.
+        <h1 class="admin-hero__title" id="admin-title">Curaduría<em>.</em></h1>
+
+        <div class="admin-stats" style="grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr))">
+          <div class="admin-stat">
+            <span class="mono">Pendientes</span>
+            <strong id="stat-pending">0</strong>
+            <span class="mono">por revisar</span>
+          </div>
+          <div class="admin-stat">
+            <span class="mono">Invitaciones</span>
+            <strong id="stat-invites">0</strong>
+            <span class="mono">activas</span>
+          </div>
+          <div class="admin-stat">
+            <span class="mono">Obras</span>
+            <strong id="stat-total">0</strong>
+            <span class="mono"><span id="stat-published">0</span> publicadas</span>
+          </div>
+          <div class="admin-stat">
+            <span class="mono">Creadores</span>
+            <strong id="stat-creators">0</strong>
+            <span class="mono">en comunidad</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="admin-layout">
+        <aside class="admin-nav acrylic" aria-label="Secciones del panel">
+          <span class="admin-nav__label">Mooral Admin</span>
+          <a href="#envios">Envíos <iconify-icon icon="ph:tray"></iconify-icon></a>
+          <a href="#invitaciones">Invitaciones <iconify-icon icon="ph:key"></iconify-icon></a>
+          <a href="#nueva-obra">Subir obra <iconify-icon icon="ph:upload-simple"></iconify-icon></a>
+          <a href="#obras">Catálogo <iconify-icon icon="ph:squares-four"></iconify-icon></a>
+          <a href="#creadores">Creadores <iconify-icon icon="ph:users"></iconify-icon></a>
+          <a href="#auditoria">Auditoría y clave <iconify-icon icon="ph:shield-check"></iconify-icon></a>
+          <button class="btn btn--small" type="button" id="admin-refresh" style="margin-top:0.75rem">
+            <iconify-icon icon="ph:arrows-clockwise"></iconify-icon>
+            Actualizar
+          </button>
+        </aside>
+
+        <div class="admin-main">
+          <!-- 1. Envíos comunitarios -->
+          <section class="panel" id="envios" aria-labelledby="subs-title">
+            <div class="panel__head">
+              <h2 class="panel__title" id="subs-title">Envíos comunitarios<em>.</em></h2>
+              <div style="display:flex;gap:0.65rem;align-items:center;flex-wrap:wrap">
+                <select id="sub-filter" aria-label="Filtrar envíos" style="padding:0.4rem 0.6rem;border:1px solid var(--line-strong);background:var(--paper)">
+                  <option value="pending">Pendientes</option>
+                  <option value="approved">Aprobados</option>
+                  <option value="rejected">Rechazados</option>
+                  <option value="all">Todos</option>
+                </select>
+                <span class="badge" id="subs-badge">0 pendientes</span>
+              </div>
             </div>
+            <div class="panel__body" id="submissions-list"></div>
+          </section>
 
-            <label class="field">
-              <span>Carpetas públicas de Drive o enlaces a imágenes</span>
-              <textarea
-                class="textarea"
-                id="source-input"
-                rows="4"
-                spellcheck="false"
-                placeholder="https://drive.google.com/drive/folders/XXXXXXXXXXXX&#10;https://ejemplo.com/imagen.jpg"
-              ></textarea>
-            </label>
-
-            <div class="admin-actions">
-              <button class="btn btn--solid" type="button" id="scan-sources">
-                <iconify-icon icon="ph:arrows-clockwise"></iconify-icon>
-                Escanear
-              </button>
-              <button class="btn" type="button" id="import-all" disabled>
-                <iconify-icon icon="ph:download-simple"></iconify-icon>
-                Importar todo
-              </button>
-              <button class="btn" type="button" id="clear-input">
-                <iconify-icon icon="ph:eraser"></iconify-icon>
-                Limpiar
-              </button>
+          <!-- 2. Invitaciones -->
+          <section class="panel" id="invitaciones" aria-labelledby="invites-title">
+            <div class="panel__head">
+              <h2 class="panel__title" id="invites-title">Invitaciones<em>.</em></h2>
+              <span class="badge" id="invites-badge">0 activas</span>
             </div>
+            <div class="panel__body">
+              <form class="admin-form" id="invite-form">
+                <label class="field">
+                  <span>Etiqueta / destinatario</span>
+                  <input type="text" name="label" placeholder="Ej. Sofía M. — Ilustración">
+                </label>
+                <label class="field">
+                  <span>Máximo de obras</span>
+                  <input type="number" name="maxItems" min="1" max="12" value="6">
+                </label>
+                <label class="field">
+                  <span>Vigencia (días, 0 = sin límite)</span>
+                  <input type="number" name="expiresDays" min="0" max="365" value="30">
+                </label>
+                <div class="admin-actions" style="align-self:end">
+                  <button class="btn btn--solid" type="submit">
+                    <iconify-icon icon="ph:plus"></iconify-icon>
+                    Generar invitación
+                  </button>
+                </div>
+              </form>
 
-            <div class="scan-results" id="scan-results" aria-live="polite"></div>
+              <div class="admin-note" id="new-invite-box" hidden>
+                <strong>Enlace listo para enviar:</strong>
+                <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap">
+                  <input type="text" id="new-invite-url" readonly style="flex:1 1 18rem;padding:0.45rem 0.65rem;border:1px solid var(--line-strong);background:var(--paper)">
+                  <button class="btn btn--small btn--solid" type="button" id="copy-new-invite">Copiar</button>
+                </div>
+              </div>
 
-            <p class="mono" id="sources-label" hidden>Fuentes guardadas</p>
-            <div class="sources-list" id="sources-list"></div>
-          </div>
-        </section>
-
-        <!-- ======================================================
-             2. OBRA
-             ====================================================== -->
-        <section class="panel" id="obras" aria-labelledby="works-title">
-          <div class="panel__head">
-            <h2 class="panel__title" id="works-title">Obra<em>.</em></h2>
-            <span class="badge" id="works-badge">0 obras</span>
-          </div>
-
-          <div class="panel__body">
-            <div class="admin-toolbar">
-              <label class="search">
-                <iconify-icon icon="ph:magnifying-glass"></iconify-icon>
-                <span class="visually-hidden">Buscar en el panel</span>
-                <input type="search" id="work-search" placeholder="Buscar título, técnica o año" autocomplete="off">
-              </label>
-
-              <button class="btn" type="button" id="add-manual">
-                <iconify-icon icon="ph:plus"></iconify-icon>
-                Añadir sin imagen
-              </button>
+              <div class="sources-list" id="invites-list"></div>
             </div>
+          </section>
 
-            <div class="work-list" id="works-list"></div>
-
-            <div class="admin-empty" id="works-empty" hidden>
-              <p class="mono">Sin obra todavía</p>
+          <!-- 3. Subir nueva obra directa -->
+          <section class="panel" id="nueva-obra" aria-labelledby="new-work-title">
+            <div class="panel__head">
+              <h2 class="panel__title" id="new-work-title">Publicar obra directa<em>.</em></h2>
+              <span class="mono" id="new-work-upload-status">Supabase Storage · bucket mooral</span>
             </div>
-          </div>
-        </section>
-
-        <!-- ======================================================
-             3. PUBLICAR
-             ====================================================== -->
-        <section class="panel" id="publicar" aria-labelledby="publish-title">
-          <div class="panel__head">
-            <h2 class="panel__title" id="publish-title">Publicar<em>.</em></h2>
-            <span class="badge badge--draft" id="publish-status">Borrador local</span>
-          </div>
-
-          <div class="panel__body">
-            <div class="admin-actions">
-              <button class="btn btn--solid" type="button" id="publish-download">
-                <iconify-icon icon="ph:download-simple"></iconify-icon>
-                Descargar JSON
-              </button>
-              <button class="btn" type="button" id="publish-copy">
-                <iconify-icon icon="ph:copy"></iconify-icon>
-                Copiar
-              </button>
-              <button class="btn" type="button" id="import-json">
-                <iconify-icon icon="ph:upload-simple"></iconify-icon>
-                Importar JSON
-              </button>
-              <input type="file" id="import-file" accept="application/json,.json" hidden>
-              <button class="btn" type="button" id="load-demo">
-                <iconify-icon icon="ph:sparkle"></iconify-icon>
-                Cargar demo
-              </button>
-              <button class="btn btn--danger" type="button" id="clear-draft">
-                <iconify-icon icon="ph:trash"></iconify-icon>
-                Vaciar borrador
-              </button>
+            <div class="panel__body">
+              <form class="admin-form" id="new-work-form">
+                <label class="field field--wide">
+                  <span>Subir archivo de imagen (JPG, PNG, WebP o SVG)</span>
+                  <input type="file" id="new-work-file" accept="image/jpeg,image/png,image/webp,image/svg+xml">
+                </label>
+                <label class="field">
+                  <span>Título *</span>
+                  <input type="text" name="title" required placeholder="Título de la pieza">
+                </label>
+                <label class="field">
+                  <span>Creador</span>
+                  <select name="creator_id" id="new-work-creator"></select>
+                </label>
+                <label class="field">
+                  <span>Disciplina</span>
+                  <select name="category">
+                    <option value="diseno">Diseño</option>
+                    <option value="dibujo">Dibujo</option>
+                    <option value="ilustracion">Ilustración</option>
+                    <option value="fotografia">Fotografía</option>
+                    <option value="pintura">Pintura</option>
+                    <option value="mixta">Técnica mixta</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Año o fecha</span>
+                  <input type="text" name="date_label" value="2026" placeholder="2026">
+                </label>
+                <label class="field">
+                  <span>Técnica</span>
+                  <input type="text" name="technique" placeholder="Serigrafía, grafito, diseño editorial…">
+                </label>
+                <label class="field">
+                  <span>Medidas</span>
+                  <input type="text" name="dimensions" placeholder="70 × 100 cm">
+                </label>
+                <label class="field field--wide">
+                  <span>URL de imagen (se llena sola al subir arriba, o pega enlace)</span>
+                  <input type="text" name="image_url" required placeholder="https://…">
+                </label>
+                <label class="field field--wide">
+                  <span>Descripción</span>
+                  <textarea class="textarea" name="description" rows="2" placeholder="Contexto o proceso de la pieza"></textarea>
+                </label>
+                <div class="admin-actions field--wide">
+                  <button class="btn btn--solid" type="submit">
+                    <iconify-icon icon="ph:plus"></iconify-icon>
+                    Publicar en Mooral
+                  </button>
+                </div>
+              </form>
             </div>
-          </div>
-        </section>
+          </section>
+
+          <!-- 4. Catálogo vivo de obras -->
+          <section class="panel" id="obras" aria-labelledby="works-title">
+            <div class="panel__head">
+              <h2 class="panel__title" id="works-title">Catálogo de obra<em>.</em></h2>
+              <span class="badge" id="works-badge">0 obras</span>
+            </div>
+            <div class="panel__body">
+              <div class="admin-toolbar">
+                <label class="search">
+                  <iconify-icon icon="ph:magnifying-glass"></iconify-icon>
+                  <span class="visually-hidden">Buscar obra</span>
+                  <input type="search" id="work-search" placeholder="Buscar título, creador, técnica o año" autocomplete="off">
+                </label>
+              </div>
+              <div class="work-list" id="works-list"></div>
+              <div class="admin-empty" id="works-empty" hidden>
+                <p class="mono">Sin coincidencias</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5. Creadores -->
+          <section class="panel" id="creadores" aria-labelledby="creators-title">
+            <div class="panel__head">
+              <h2 class="panel__title" id="creators-title">Creadores<em>.</em></h2>
+              <span class="badge" id="creators-badge">0 creadores</span>
+            </div>
+            <div class="panel__body">
+              <form class="admin-form" id="new-creator-form" style="padding-bottom:1rem;border-bottom:1px solid var(--line)">
+                <label class="field"><span>Nombre *</span><input type="text" name="name" required placeholder="Nuevo artista o diseñador"></label>
+                <label class="field"><span>Alias</span><input type="text" name="alias"></label>
+                <label class="field"><span>Rol / disciplina</span><input type="text" name="role" placeholder="Ilustrador, diseñador…"></label>
+                <label class="field"><span>Ubicación</span><input type="text" name="location" placeholder="Ciudad, país"></label>
+                <label class="field"><span>Email</span><input type="email" name="email"></label>
+                <label class="field"><span>Instagram (sin @)</span><input type="text" name="instagram"></label>
+                <label class="field field--wide"><span>Sitio web</span><input type="url" name="website" placeholder="https://…"></label>
+                <label class="field field--wide"><span>Biografía</span><textarea class="textarea" name="bio" rows="2"></textarea></label>
+                <div class="admin-actions field--wide">
+                  <button class="btn btn--solid btn--small" type="submit">Añadir creador</button>
+                </div>
+              </form>
+              <div class="work-list" id="creators-list"></div>
+            </div>
+          </section>
+
+          <!-- 6. Auditoría y cambio de clave -->
+          <section class="panel" id="auditoria" aria-labelledby="audit-title">
+            <div class="panel__head">
+              <h2 class="panel__title" id="audit-title">Auditoría y seguridad<em>.</em></h2>
+              <span class="mono">Últimas 50 acciones</span>
+            </div>
+            <div class="panel__body">
+              <form class="admin-form" id="password-form" style="padding-bottom:1rem;border-bottom:1px solid var(--line)">
+                <label class="field">
+                  <span>Clave actual *</span>
+                  <input type="password" name="currentPassword" required autocomplete="current-password">
+                </label>
+                <label class="field">
+                  <span>Nueva clave (mín. 8 caracteres) *</span>
+                  <input type="password" name="newPassword" required minlength="8" autocomplete="new-password">
+                </label>
+                <label class="field">
+                  <span>Confirmar nueva clave *</span>
+                  <input type="password" name="confirmPassword" required minlength="8" autocomplete="new-password">
+                </label>
+                <div class="admin-actions" style="align-self:end">
+                  <button class="btn btn--solid btn--small" type="submit">Cambiar clave</button>
+                </div>
+              </form>
+              <div style="overflow-x:auto" id="audit-list"></div>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="site-footer__bottom">
-      <span class="mono">2026 Lott Campuzano</span>
+      <span class="mono">2026 Mooral · panel conectado a Supabase</span>
       <nav class="site-footer__nav" aria-label="Enlaces del pie">
         <a href="index.html">Inicio</a>
-        <a href="obra.html">Obra</a>
-        <a href="autor.html">Autor</a>
-        <a href="https://github.com/Lott-Campuzano" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="obra.html">Archivo</a>
+        <a href="autor.html">Comunidad</a>
+        <a href="invitacion.html">Invitación</a>
       </nav>
     </div>
   </footer>
 
-  <!-- Avisos breves del panel. admin.js los crea y los retira. -->
   <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
   <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
-
   <script src="assets/js/config.js"></script>
-  <script src="assets/js/seed.js"></script>
-  <script src="assets/js/drive.js"></script>
-  <script src="assets/js/manifest.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
   <script src="assets/js/common.js"></script>
   <script src="assets/js/admin.js"></script>
 </body>

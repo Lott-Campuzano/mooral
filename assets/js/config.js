@@ -1,141 +1,85 @@
 /* ============================================================
-   GALERÍA CAMPUZANO · configuración general
+   MOORAL · configuración general y conexión Supabase
    ------------------------------------------------------------
-   Este es el ÚNICO archivo que necesitas tocar para cambiar
-   textos, enlaces y datos del estudio. No borres las llaves ni
-   las comas: es JavaScript, no un archivo de texto.
+   Identidad editorial de Mooral (galería comunitaria por
+   invitación de arte y diseño) y credenciales públicas de
+   Supabase (`Bakend de sideprojects`).
 
-   Contenido:
-   1. drive    → API key para importar carpetas públicas de Drive
-   2. gallery  → ruta del manifiesto publicado y tamaño del azar
-   3. site     → nombre, biografía, enlaces, créditos y textos
+   Nota de seguridad: solo se incluye la Publishable Key pública
+   de Supabase. Todas las escrituras, validaciones de invitación
+   y operaciones del panel pasan por la Edge Function
+   `community-api` con verificación del lado del servidor.
    ============================================================ */
 
-window.GC_CONFIG = {
-  /* ----------------------------------------------------------
-     1. GOOGLE DRIVE
-     ----------------------------------------------------------
-     La API key SOLO se usa en admin.html para listar las
-     carpetas públicas que tú pegas en el formulario. No permite
-     recorrer todo tu Drive ni acceder a archivos privados.
-
-     Pasos para crear la key:
-     a) https://console.cloud.google.com → nuevo proyecto.
-     b) "APIs y servicios" → activa "Google Drive API".
-     c) "Credenciales" → Crear credencial → API key.
-     d) Restringe la key a Google Drive API y a tu dominio.
-     e) Pega la key entre las comillas de apiKey.
-
-     Mientras apiKey esté vacía, el panel muestra la guía y el
-     sitio público funciona con las 32 obras de demostración.
-     ---------------------------------------------------------- */
-  drive: {
-    apiKey: ""
+window.MOORAL_CONFIG = {
+  supabase: {
+    url: "https://llhtwmbtpuzjuzijufnl.supabase.co",
+    publishableKey: "sb_publishable_7VBedrNmI8DrqOO1xTmTVw_TY5KSx20",
+    apiPath: "/functions/v1/community-api",
+    app: "mooral"
   },
 
-  /* ----------------------------------------------------------
-     2. GALERÍA
-     ----------------------------------------------------------
-     manifest: archivo que genera el panel al publicar.
-     homeCount: cuántas obras al azar muestra la portada.
-                El requisito del proyecto es 30 como mínimo; si
-                publicas menos obras, se muestran todas.
-     ---------------------------------------------------------- */
   gallery: {
-    manifest: "assets/data/galeria.json",
     homeCount: 30
   },
 
-  /* ----------------------------------------------------------
-     3. DATOS DEL SITIO
-     ----------------------------------------------------------
-     Todo lo que aparece en las páginas sale de aquí (o del
-     manifiesto de obras). Cambia los textos sin miedo: los
-     archivos HTML tienen valores de respaldo para que la página
-     nunca se vea vacía si JavaScript falla.
-     ---------------------------------------------------------- */
   site: {
-    /* Identidad -------------------------------------------------- */
-    name: "Galería Campuzano",
-    artist: "Lott Campuzano",
-    role: "Desarrollador frontend, fotógrafo y artista visual",
-    tagline: "Dibujo, fotografía y obra sobre papel",
-    location: "Ixtapan de la Sal, México",
+    name: "Mooral",
+    founder: "Lott Campuzano",
+    role: "Galería comunitaria por invitación de arte y diseño",
+    tagline: "Arte, diseño, dibujo y obra visual por invitación",
+    location: "Comunidad independiente · México",
     since: "2026",
-
-    /* Correo de contacto.
-       Déjalo vacío ("") si todavía no tienes uno público: el
-       sitio oculta los botones de correo y usa las redes.
-       Cuando lo tengas, escribe algo como "hola@tudominio.com". */
     email: "",
 
-    /* Redes y perfiles públicos.
-       Borra o deja vacío el que no quieras mostrar; el sitio lo
-       oculta automáticamente. */
     social: {
       instagram: "https://www.instagram.com/lotto_hc/",
-      linkedin: "https://www.linkedin.com/in/lott-campuzano",
-      github: "https://github.com/Lott-Campuzano",
-      dribbble: "https://dribbble.com/lott-campuzano",
       behance: "https://www.behance.net/lottocampuzano",
+      github: "https://github.com/Lott-Campuzano/mooral",
       website: "https://lott-campuzano.vercel.app/"
     },
 
-    /* Textos editoriales ---------------------------------------- */
     intro:
-      "Un archivo personal de dibujos, fotografías y pinturas. Piezas que nacen de la observación cotidiana: la luz que cae, el peso de una forma, la memoria de un lugar.",
+      "Mooral es un archivo comunitario por invitación para obra gráfica, diseño, dibujo, ilustración y arte visual. Sin algoritmos ni muro de ruido: cada pieza se publica con nombre propio, técnica y contexto.",
 
     statement: [
-      "Soy Lott Campuzano. Trabajo entre el desarrollo frontend, la fotografía y el dibujo. Me interesa lo que queda cuando una imagen se despoja de lo anecdótico: una tensión, un borde, una sombra que insiste.",
-      "Mi formación en ingeniería en sistemas y mis estudios en comunicación visual y diseño atraviesan mi manera de mirar. El papel es un territorio de prueba; la cámara, una forma de detener la mirada. Ambas prácticas comparten la misma pregunta: cómo hacer visible lo que está a punto de desaparecer.",
-      "Vivo y trabajo en Ixtapan de la Sal, México. Este archivo reúne obra gráfica, fotografía y estudios de color que van creciendo por series."
+      "Mooral nació como un archivo personal y hoy abre sus paredes a artistas, diseñadores e ilustradores independientes mediante invitación directa.",
+      "Creemos en mostrar obra sin competir contra un algoritmo: cada pieza conserva sus materiales, sus medidas, su proceso y el color ambiental que le pertenece.",
+      "Nadie publica por su cuenta; cada miembro entra con un enlace único y su obra pasa por curaduría antes de sumarse al archivo vivo."
     ],
 
     quote:
-      "Dibujar es sostener la duda el tiempo suficiente para que aparezca una forma.",
-    quoteAuthor: "Notas de estudio, 2024",
+      "Un archivo cuidado vale más que mil publicaciones pasajeras.",
+    quoteAuthor: "Manifiesto Mooral, 2026",
 
     availability:
-      "Obra original, ediciones y proyectos editoriales. Escríbeme para compartir el catálogo completo o coordinar una visita al estudio.",
+      "¿Quieres proponer tu trabajo o recomendar a otro creador para recibir una invitación? Escríbenos por Instagram o consulta el repositorio del proyecto.",
 
     portrait: "assets/img/retrato.svg",
 
-    /* Ficha del autor. Se muestra como lista de datos. */
     facts: [
-      { label: "Base", value: "Ixtapan de la Sal, México" },
-      {
-        label: "Formación",
-        value:
-          "Ingeniería en Sistemas Computacionales · Comunicación Visual y Diseño"
-      },
-      {
-        label: "Práctica",
-        value: "Dibujo, fotografía, pintura y técnica mixta"
-      },
-      {
-        label: "Herramientas",
-        value: "Papel, cámara analógica y digital, HTML, CSS y JavaScript"
-      }
+      { label: "Formato", value: "Galería comunitaria curada por invitación" },
+      { label: "Disciplinas", value: "Diseño, dibujo, ilustración, pintura, fotografía y técnica mixta" },
+      { label: "Publicación", value: "Enlace único de invitación + revisión curatorial en vivo" },
+      { label: "Infraestructura", value: "HTML, CSS, JavaScript y Supabase (DB + Storage + Edge Functions)" }
     ],
 
-    /* Tres bloques de la página de autor. Edita títulos y textos. */
     practice: [
       {
-        title: "Dibujo",
-        text:
-          "El dibujo como registro del tiempo: líneas que se acumulan, se corrigen y conservan la huella del proceso. Trabajo sobre papel con grafito, carbón, tinta y acuarela."
+        title: "Invitación directa",
+        text: "El equipo curador genera un enlace personal de un solo uso para cada artista o diseñador invitado."
       },
       {
-        title: "Fotografía",
-        text:
-          "Fotografía analógica y digital centrada en la luz, la arquitectura cotidiana y los paisajes mínimos. La cámara detiene aquello que el ojo ya estaba a punto de perder."
+        title: "Obra con contexto",
+        text: "Cada entrega reúne ficha técnica, año, medidas, narrativa de proceso e imágenes almacenadas en alta calidad."
       },
       {
-        title: "Diseño",
-        text:
-          "El desarrollo frontend y el diseño visual son parte de la misma práctica: construir interfaces limpias, accesibles y sensibles al contenido. Este sitio es un ejercicio de esa idea."
+        title: "Archivo vivo",
+        text: "Una vez aprobada en el panel de curaduría, la obra aparece al instante en la portada, el archivo filtrable y el directorio de creadores."
       }
-    ],
-
+    ]
   }
 };
+
+// Compatibilidad hacia atrás con módulos que leen GC_CONFIG
+window.GC_CONFIG = window.MOORAL_CONFIG;
