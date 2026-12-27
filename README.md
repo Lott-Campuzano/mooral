@@ -67,6 +67,14 @@ python3 -m http.server 8000
 ---
 
 <a id="español"></a>
+### Documentation & Help
+
+- **Full manual (Getting Started → Troubleshooting):** [`docs/DOCUMENTACION.md`](docs/DOCUMENTACION.md)
+- **Interactive Help page:** <https://galeria-campuzano.vercel.app/ayuda.html>
+- **Contact (only official channels):**
+  - Open a GitHub Issue: <https://github.com/Lott-Campuzano/mooral/issues/new>
+  - Email: <mailto:lott-campuzano@proton.me> (`lott-campuzano@proton.me`)
+
 ## Español
 
 **Mooral** (anteriormente *Galería Campuzano*) es una galería comunitaria por invitación dedicada al diseño, dibujo, ilustración, fotografía, pintura y arte visual independiente, desplegada sobre **Vercel + Supabase**. Sin algoritmos ni muro de ruido: cada creador entra mediante un enlace personal de un solo uso y su obra se publica con ficha técnica, autoría y contexto tras revisión curatorial.
@@ -111,3 +119,11 @@ python3 -m http.server 8000
 ```
 
 Licencia [MIT](LICENSE) · Impulsado por [Lott Campuzano](https://lott-campuzano.vercel.app/).
+
+### Documentación y Ayuda
+
+- **Manual completo (Getting Started → Problemas y soluciones):** [`docs/DOCUMENTACION.md`](docs/DOCUMENTACION.md)
+- **Página de ayuda interactiva:** <https://galeria-campuzano.vercel.app/ayuda.html>
+- **Contacto (únicos medios oficiales):**
+  - Abrir un Issue en GitHub: <https://github.com/Lott-Campuzano/mooral/issues/new>
+  - Correo electrónico: <mailto:lott-campuzano@proton.me> (`lott-campuzano@proton.me`)

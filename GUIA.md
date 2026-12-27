@@ -437,3 +437,9 @@ comentar lo obvio: `// suma uno` no aporta nada.
 
 Con eso se puede mantener el sitio completo sin frameworks y sin salir del
 navegador.
+
+---
+
+## Ayuda y solución de problemas
+
+Para instalación, variables de entorno (Vercel + Supabase), errores frecuentes y contacto oficial único (GitHub Issues + `lott-campuzano@proton.me`), consulta [`docs/DOCUMENTACION.md`](docs/DOCUMENTACION.md) o la página interactiva [`ayuda.html`](ayuda.html).
