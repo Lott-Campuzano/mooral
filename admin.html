@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Panel de curaduría — Mooral</title>
-  <meta name="description" content="Panel administrativo de Mooral conectado a Supabase: invitaciones, revisión comunitaria, obras y creadores.">
+  <meta name="description" content="Panel de curaduría de Mooral: invitaciones, revisión comunitaria, obras y creadores.">
   <meta name="theme-color" content="#1e1e21">
   <meta name="color-scheme" content="light">
   <meta name="robots" content="noindex, nofollow">
@@ -35,7 +35,7 @@
     </nav>
 
     <div class="header__side">
-      <span class="mono header__meta">Supabase · Curaduría</span>
+      <span class="mono header__meta">Panel · Curaduría</span>
       <button class="header__panel mono" id="admin-logout" type="button" hidden>
         <iconify-icon icon="ph:sign-out"></iconify-icon>
         <span>Salir</span>
@@ -54,8 +54,7 @@
         <p class="mono">Mooral · Panel de administración</p>
         <h1 class="admin-gate__title">Acceso<em>.</em></h1>
         <p style="font-size:0.9rem;color:var(--muted)">
-          Inicia sesión con tu clave de curador. La verificación ocurre en la Edge Function
-          <code>community-api</code> de Supabase con límite de intentos por IP.
+          Inicia sesión con tu clave de curador. El acceso se verifica en el servidor con límite de intentos por IP.
         </p>
         <div class="admin-note admin-note--error" id="login-error" hidden></div>
         <form id="login-form" style="display:grid;gap:0.9rem">
@@ -75,7 +74,7 @@
     <div id="admin-app" hidden>
       <section class="admin-hero" aria-labelledby="admin-title">
         <div class="admin-hero__meta mono">
-          <span>Mooral · Supabase (`Bakend de sideprojects`)</span>
+          <span>Mooral · Curaduría comunitaria</span>
           <span id="admin-updated">Conectado</span>
         </div>
 
@@ -182,7 +181,7 @@
           <section class="panel" id="nueva-obra" aria-labelledby="new-work-title">
             <div class="panel__head">
               <h2 class="panel__title" id="new-work-title">Publicar obra directa<em>.</em></h2>
-              <span class="mono" id="new-work-upload-status">Supabase Storage · bucket mooral</span>
+              <span class="mono" id="new-work-upload-status">Listo para subir imagen</span>
             </div>
             <div class="panel__body">
               <form class="admin-form" id="new-work-form">
@@ -318,7 +317,7 @@
 
   <footer class="site-footer">
     <div class="site-footer__bottom">
-      <span class="mono">2026 Mooral · panel conectado a Supabase</span>
+      <span class="mono">2026 Mooral · Panel de curaduría</span>
       <nav class="site-footer__nav" aria-label="Enlaces del pie">
         <a href="index.html">Inicio</a>
         <a href="obra.html">Archivo</a>
@@ -326,6 +325,7 @@
         <a href="invitacion.html">Invitación</a>
       </nav>
     </div>
+    <p class="site-footer__signature">Hecho con &lt;3 por <a href="https://lott-campuzano.vercel.app/" target="_blank" rel="noopener noreferrer">Lott Campuzano</a></p>
   </footer>
 
   <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>

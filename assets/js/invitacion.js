@@ -152,7 +152,7 @@
     }
 
     state.uploading = true;
-    setStatus(`Subiendo ${list.length} ${list.length === 1 ? "imagen" : "imágenes"} a Supabase Storage…`);
+    setStatus(`Subiendo ${list.length} ${list.length === 1 ? "imagen" : "imágenes"}…`);
     const fileInput = $("#inv-files");
     if (fileInput) fileInput.disabled = true;
 

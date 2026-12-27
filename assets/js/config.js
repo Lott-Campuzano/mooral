@@ -61,7 +61,7 @@ window.MOORAL_CONFIG = {
       { label: "Formato", value: "Galería comunitaria curada por invitación" },
       { label: "Disciplinas", value: "Diseño, dibujo, ilustración, pintura, fotografía y técnica mixta" },
       { label: "Publicación", value: "Enlace único de invitación + revisión curatorial en vivo" },
-      { label: "Infraestructura", value: "HTML, CSS, JavaScript y Supabase (DB + Storage + Edge Functions)" }
+      { label: "Infraestructura", value: "Vercel + Supabase (PostgreSQL, Storage y Edge Functions)" }
     ],
 
     practice: [

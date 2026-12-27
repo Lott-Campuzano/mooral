@@ -1,11 +1,12 @@
 /* ============================================================
-   MOORAL · cliente ligero de Supabase (REST + Edge Function)
+   MOORAL · cliente ligero de Vercel API + Supabase
    ------------------------------------------------------------
    Sin dependencias externas ni SDK pesado: usa fetch nativo.
-   - Lectura pública: tablas public.mooral_works y mooral_creators
-     protegidas por RLS (solo filas publicadas/activas).
-   - Escrituras e invitaciones: Edge Function `community-api`
-     con validación server-side y tokens HMAC para el admin.
+   - En producción sobre Vercel: usa endpoints de mismo origen
+     `/api/catalog` (GET cacheado en borde) y `/api/community`
+     (POST proxy hacia la Edge Function `community-api`).
+   - En vistas estáticas locales sin `vercel dev`: cae de forma
+     transparente a Supabase REST y Edge Function directos.
    ============================================================ */
 (function () {
   "use strict";
@@ -16,6 +17,16 @@
   const API_URL = `${SUPABASE_URL}${CFG.apiPath || "/functions/v1/community-api"}`;
   const APP = CFG.app || "mooral";
   const TOKEN_KEY = "mooral.admin.session.v1";
+
+  const CAN_USE_SAME_ORIGIN =
+    typeof window !== "undefined" &&
+    (window.location.protocol === "http:" || window.location.protocol === "https:");
+
+  let preferDirectCommunity = !CAN_USE_SAME_ORIGIN;
+  let preferDirectCatalog = !CAN_USE_SAME_ORIGIN;
+
+  const CATALOG_TTL_MS = 5000;
+  let catalogCache = { data: null, expiresAt: 0, inflight: null };
 
   function getAdminToken() {
     try {
@@ -89,35 +100,125 @@
     return res.json();
   }
 
+  async function loadCatalogCombined() {
+    if (!preferDirectCatalog) {
+      try {
+        const res = await fetch("/api/catalog", {
+          headers: { accept: "application/json" }
+        });
+        const contentType = res.headers.get("content-type") || "";
+        if (res.ok && contentType.includes("application/json")) {
+          const data = await res.json();
+          if (data && data.ok !== false && Array.isArray(data.works) && Array.isArray(data.creators)) {
+            return {
+              works: data.works.map(normalizeWorkRow),
+              creators: data.creators,
+              source: data.source || "vercel+supabase"
+            };
+          }
+        }
+        if (res.status === 404 || res.status === 405 || res.status === 501 || !contentType.includes("application/json")) {
+          preferDirectCatalog = true;
+        }
+      } catch {
+        preferDirectCatalog = true;
+      }
+    }
+
+    const [worksRows, creatorRows] = await Promise.all([
+      restGet("mooral_works?select=*&is_published=eq.true&order=sort_order.asc,created_at.desc"),
+      restGet("mooral_creators?select=*&is_active=eq.true&order=is_founder.desc,name.asc")
+    ]);
+    return {
+      works: Array.isArray(worksRows) ? worksRows.map(normalizeWorkRow) : [],
+      creators: Array.isArray(creatorRows) ? creatorRows : [],
+      source: "supabase"
+    };
+  }
+
+  async function fetchCatalog(options = {}) {
+    if (!options.force && catalogCache.data && Date.now() < catalogCache.expiresAt) {
+      return catalogCache.data;
+    }
+    if (!options.force && catalogCache.inflight) {
+      return catalogCache.inflight;
+    }
+    const pending = loadCatalogCombined()
+      .then((result) => {
+        catalogCache = {
+          data: result,
+          expiresAt: Date.now() + CATALOG_TTL_MS,
+          inflight: null
+        };
+        return result;
+      })
+      .catch((err) => {
+        catalogCache.inflight = null;
+        throw err;
+      });
+    catalogCache.inflight = pending;
+    return pending;
+  }
+
   async function fetchPublishedWorks() {
-    const rows = await restGet(
-      "mooral_works?select=*&is_published=eq.true&order=sort_order.asc,created_at.desc"
-    );
-    return Array.isArray(rows) ? rows.map(normalizeWorkRow) : [];
+    const catalog = await fetchCatalog();
+    return catalog.works;
   }
 
   async function fetchActiveCreators() {
-    const rows = await restGet(
-      "mooral_creators?select=*&is_active=eq.true&order=is_founder.desc,name.asc"
-    );
-    return Array.isArray(rows) ? rows : [];
+    const catalog = await fetchCatalog();
+    return catalog.creators;
   }
 
   async function callApi(action, payload = {}, options = {}) {
-    const headers = {
-      "content-type": "application/json",
-      apikey: PUBLISHABLE_KEY
-    };
     const token = options.adminToken ?? getAdminToken();
-    if (token && !options.publicOnly) {
-      headers["x-admin-token"] = token;
+    const body = JSON.stringify({ app: APP, action, ...payload });
+
+    let res = null;
+    if (!preferDirectCommunity) {
+      const sameOriginHeaders = {
+        "content-type": "application/json",
+        accept: "application/json"
+      };
+      if (token && !options.publicOnly) {
+        sameOriginHeaders["x-admin-token"] = token;
+      }
+      try {
+        const probe = await fetch("/api/community", {
+          method: "POST",
+          headers: sameOriginHeaders,
+          body
+        });
+        const contentType = probe.headers.get("content-type") || "";
+        if (
+          probe.status === 404 ||
+          probe.status === 405 ||
+          probe.status === 501 ||
+          (!probe.ok && !contentType.includes("application/json"))
+        ) {
+          preferDirectCommunity = true;
+        } else {
+          res = probe;
+        }
+      } catch {
+        preferDirectCommunity = true;
+      }
     }
 
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ app: APP, action, ...payload })
-    });
+    if (!res) {
+      const directHeaders = {
+        "content-type": "application/json",
+        apikey: PUBLISHABLE_KEY
+      };
+      if (token && !options.publicOnly) {
+        directHeaders["x-admin-token"] = token;
+      }
+      res = await fetch(API_URL, {
+        method: "POST",
+        headers: directHeaders,
+        body
+      });
+    }
 
     const data = await res.json().catch(() => ({ ok: false, error: "Respuesta inválida del servidor." }));
     if (!res.ok || data.ok === false) {
@@ -129,6 +230,16 @@
       err.data = data;
       throw err;
     }
+
+    // Invalida el caché local tras mutaciones de catálogo
+    if (
+      action.startsWith("works.") ||
+      action.startsWith("creators.") ||
+      action.startsWith("submissions.")
+    ) {
+      catalogCache = { data: null, expiresAt: 0, inflight: null };
+    }
+
     return data;
   }
 
@@ -180,6 +291,7 @@
     setAdminSession,
     clearAdminSession,
     normalizeWorkRow,
+    fetchCatalog,
     fetchPublishedWorks,
     fetchActiveCreators,
     callApi,
