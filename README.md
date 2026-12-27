@@ -1,5 +1,7 @@
 <div align="center">
 
+<p align="center"><img src="assets/img/favicon.svg" width="84" height="84" alt="Mooral" /></p>
+
 # Mooral
 
 **An invite-only community gallery for independent design, drawing, illustration, photography, and visual art.**  
